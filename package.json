@@ -1,0 +1,107 @@
+{
+  "name": "bookturn",
+  "version": "0.1.0",
+  "description": "Realistic page-turning flipbook: fold from any point, riffle through pages, zoom and fullscreen. Vanilla JS, a web component, React and Vue.",
+  "keywords": [
+    "flipbook",
+    "page-flip",
+    "page-turn",
+    "book",
+    "magazine",
+    "newspaper",
+    "vue",
+    "vue3",
+    "web-component",
+    "vanilla",
+    "react"
+  ],
+  "homepage": "https://github.com/solonlin268/bookturn#readme",
+  "bugs": "https://github.com/solonlin268/bookturn/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/solonlin268/bookturn.git"
+  },
+  "license": "MIT",
+  "author": "SolonLin (https://github.com/solonlin268)",
+  "type": "module",
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "CHANGELOG.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/types/core/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./dom": {
+      "types": "./dist/types/dom/index.d.ts",
+      "import": "./dist/dom.js"
+    },
+    "./element": {
+      "types": "./dist/types/element/index.d.ts",
+      "import": "./dist/element.js"
+    },
+    "./vue": {
+      "types": "./dist/types/vue/index.d.ts",
+      "import": "./dist/vue.js"
+    },
+    "./react": {
+      "types": "./dist/types/react/index.d.ts",
+      "import": "./dist/react.js"
+    }
+  },
+  "scripts": {
+    "dev": "vite demo",
+    "build": "vite build && vue-tsc -p tsconfig.build.json",
+    "build:demo": "vite build demo",
+    "dev:site": "vite site",
+    "build:site": "vite build site",
+    "site:assets": "node site/scripts/render-assets.mjs",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "changeset": "changeset",
+    "prepublishOnly": "pnpm build",
+    "release": "changeset publish"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-dom": ">=18",
+    "vue": "^3.4.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.2.0",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@fontsource-variable/noto-serif-sc": "^5.3.2",
+    "@fontsource-variable/noto-serif-tc": "^5.3.2",
+    "@playwright/test": "1.65.0",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-vue": "^6.0.10",
+    "pdfjs-dist": "^6.5.438",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.5",
+    "vitest": "^5.1.0",
+    "vue": "^3.5.45",
+    "vue-tsc": "^3.3.14"
+  },
+  "packageManager": "pnpm@12.21.0"
+}

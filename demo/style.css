@@ -1,0 +1,207 @@
+/*
+ * The demos are a reading desk at night: a quiet warm-grey surface, and the magazine on it as the
+ * only thing with colour. One accent, a printer's vermilion, for what is checked and focused.
+ */
+:root {
+  color-scheme: dark;
+  --bg: #161514;
+  --surface: #1f1e1c;
+  --surface-hover: #292826;
+  --line: rgba(237, 233, 226, 0.08);
+  --line-strong: rgba(237, 233, 226, 0.14);
+  --text: #edebe6;
+  --text-2: #b4b0a8;
+  --text-3: #8a867f;
+  --accent: #e0573c;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+code { font-family: var(--mono); font-size: 0.92em; color: var(--text); }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1240px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 24px 32px 32px;
+}
+
+/* ── Top bar ─────────────────────────────────────────── */
+.topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.brand { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.brand h1 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+.brand p { margin: 0; color: var(--text-2); font-size: 14px; }
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.tabs a {
+  padding: 6px 12px;
+  border-radius: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+  text-decoration: none;
+  transition: color 150ms var(--ease), background-color 150ms var(--ease);
+}
+.tabs a:hover { color: var(--text); background: var(--surface-hover); }
+.tabs a[aria-current='page'] { background: var(--text); color: var(--bg); }
+
+/* ── Book ────────────────────────────────────────────── */
+/* Sized by the viewport alone, leaving room for the bars and the strip so all of it fits on one
+   screen (on a short one it keeps a usable size and the page scrolls). Not by what is left over:
+   the toolbar grows as the log fills, and a book resized mid-turn finishes the turn at once */
+.stage { position: relative; flex: none; height: clamp(360px, calc(100svh - 400px), 780px); }
+
+/* The book's own turn buttons (navButtons), in the demo's colours */
+.stage {
+  --bookturn-nav-background: var(--surface);
+  --bookturn-nav-color: var(--text-2);
+}
+.stage [data-bookturn-nav] { border: 1px solid var(--line-strong); }
+.stage [data-bookturn-nav]:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+.stage [data-bookturn-nav]:disabled { opacity: 0.24; }
+
+.float-button {
+  pointer-events: auto;
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  z-index: 1;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: color 150ms var(--ease), background-color 150ms var(--ease);
+}
+.float-button:hover { background: var(--surface-hover); color: var(--text); }
+
+/* ── Thumbnails ──────────────────────────────────────── */
+/* A contact sheet under the book: pages on the desk, the one being read marked in vermilion */
+.strip[hidden] { display: none; }
+.strip {
+  --bookturn-thumbnails-accent: var(--accent);
+  --bookturn-thumbnails-paper: #f8f4ec;
+  margin: -4px 0;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* ── Toolbar ─────────────────────────────────────────── */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-size: 13px;
+}
+.toolbar .group { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.toolbar .divider { width: 1px; height: 24px; background: var(--line-strong); }
+.toolbar label { display: flex; align-items: center; gap: 8px; color: var(--text-2); cursor: pointer; }
+.toolbar label:hover { color: var(--text); }
+.toolbar select,
+.toolbar button {
+  appearance: none;
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface-hover);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease), border-color 150ms var(--ease);
+}
+.toolbar select {
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23b4b0a8' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-repeat: no-repeat;
+}
+.toolbar select option { background: var(--surface); }
+.toolbar button:hover:not(:disabled), .toolbar select:hover { border-color: rgba(237, 233, 226, 0.24); }
+.toolbar button:disabled { opacity: 0.36; cursor: default; }
+.toolbar input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+/* Where the reader is, set like a folio */
+.status {
+  margin-left: auto;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.status span + span::before { content: '·'; margin: 0 8px; color: var(--text-3); }
+.log { width: 100%; min-height: 1em; color: var(--text-3); font-family: var(--mono); font-size: 11px; }
+
+/* ── Sample HTML pages ───────────────────────────────── */
+.html-page {
+  display: flex;
+  flex-direction: column;
+  gap: 4%;
+  height: 100%;
+  padding: 10% 10% 8%;
+  background: #f8f4ec;
+  color: #221f1b;
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.html-page .kicker { color: #8a8278; font: 12px/1 ui-sans-serif, system-ui, sans-serif; }
+.html-page h2 { margin: 0; font-size: clamp(16px, 2.6vw, 30px); font-weight: 500; line-height: 1.1; }
+.html-page p { margin: 0; color: #4a443d; font-size: clamp(11px, 1.25vw, 14px); line-height: 1.55; }
+.html-page code { color: #b3361f; }
+.html-page .form { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Keep controls out of the bottom corners, where a drag lifts the page */
+.html-page .folio { margin-top: auto; }
+.html-page button,
+.html-page input {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid #d9d2c6;
+  border-radius: 8px;
+  background: #fffdf9;
+  color: #221f1b;
+  font: 12px ui-sans-serif, system-ui, sans-serif;
+}
+.html-page input { flex: 1; min-width: 0; }
+.html-page button { border-color: #221f1b; background: #221f1b; color: #f8f4ec; cursor: pointer; }
+.html-page .folio { color: #8a8278; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
+
+@media (max-width: 640px) {
+  .shell { padding: 16px 16px 24px; gap: 12px; }
+  .brand h1 { font-size: 24px; }
+  .stage { --bookturn-nav-size: 32px; height: max(360px, 64svh); }
+  .toolbar .divider { display: none; }
+  .status { margin-left: 0; }
+}

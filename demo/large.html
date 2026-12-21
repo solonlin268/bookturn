@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>bookturn · large book</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <!--
+      Benchmark: a book of any length, for measuring how the library scales. Query parameters:
+      n (pages, default 1000), ui (dom | vue | react), html (1: custom HTML pages instead of images),
+      edges (1: pageEdges), marks (number of bookmarks spread through the book).
+      Every page image is the same file with its own query string, so each is a separate request.
+    -->
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <h1>bookturn</h1>
+          <p>Large book benchmark</p>
+        </div>
+        <form class="tabs" id="controls">
+          <label>Pages <input name="n" type="number" min="1" style="width: 6em" /></label>
+          <select name="ui"><option>dom</option><option>vue</option><option>react</option></select>
+          <label><input name="html" type="checkbox" value="1" /> HTML pages</label>
+          <label><input name="edges" type="checkbox" value="1" /> Page edges</label>
+          <label>Bookmarks <input name="marks" type="number" min="0" style="width: 5em" /></label>
+          <button type="submit">Load</button>
+        </form>
+      </header>
+      <main id="book" class="stage"></main>
+      <div class="toolbar">
+        <div class="group">
+          <button type="button" id="first">First</button>
+          <button type="button" id="last">Last</button>
+        </div>
+        <div class="status"><span id="spread" data-testid="spread"></span></div>
+      </div>
+    </div>
+    <script type="module" src="./large.ts"></script>
+  </body>
+</html>

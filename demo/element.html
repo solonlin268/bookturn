@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>bookturn · Web Component</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <header class="topbar">
+        <div class="brand">
+          <h1>bookturn</h1>
+          <p>One tag: <code>&lt;book-turn pages="…"&gt;</code></p>
+        </div>
+        <nav class="tabs" aria-label="Demos">
+          <a href="./index.html">Vue</a>
+          <a href="./react.html">React</a>
+          <a href="./vanilla.html">JavaScript</a>
+          <a href="./element.html" aria-current="page">Web Component</a>
+        </nav>
+      </header>
+
+      <book-turn id="book" class="stage" aspect-ratio="600/848" cover="false" paper="magazine" tearable hard-cover page-edges edit-bookmarks nav-buttons bookmarks='[{"page": 6, "label": "Letters"}]'>
+        <button type="button" class="float-button" onclick="this.parentElement.next()">Next ›</button>
+      </book-turn>
+      <book-turn-thumbnails for="book" class="strip" size="72"></book-turn-thumbnails>
+
+      <div class="toolbar">
+        <div class="group">
+          <label><input type="checkbox" id="single" /> Single page</label>
+          <label><input type="checkbox" id="cover" /> Cover</label>
+          <label><input type="checkbox" id="tearable" checked /> Tearable</label>
+          <label><input type="checkbox" id="rtl" /> Right to left</label>
+          <label><input type="checkbox" id="hard-cover" checked /> Hard cover</label>
+          <label><input type="checkbox" id="page-edges" checked /> Page edges</label>
+          <label><input type="checkbox" id="edit-bookmarks" checked /> Edit bookmarks</label>
+          <label><input type="checkbox" id="nav-buttons" checked /> Turn buttons</label>
+          <label><input type="checkbox" id="thumbnails" checked /> Thumbnails</label>
+        </div>
+        <div class="status"><span id="spread" data-testid="spread"></span></div>
+      </div>
+    </div>
+
+    <script type="module">
+      import { defineBookTurn } from '../src/element/index.ts';
+      import { samplePage } from './pages.ts';
+
+      const element = document.querySelector('#book');
+      const total = 10;
+      element.setAttribute('pages', JSON.stringify(Array.from({ length: total }, (_, i) => samplePage(i + 1, total))));
+      element.addEventListener('spreadchange', (event) => {
+        const [start, end] = event.detail;
+        document.querySelector('#spread').textContent = `Page ${start === end ? start : `${start}–${end}`} / ${total}`;
+      });
+      document.querySelector('#single').addEventListener('change', (event) =>
+        event.target.checked ? element.setAttribute('mode', 'single') : element.removeAttribute('mode'),
+      );
+      document.querySelector('#cover').addEventListener('change', (event) =>
+        event.target.checked ? element.removeAttribute('cover') : element.setAttribute('cover', 'false'),
+      );
+      document.querySelector('#tearable').addEventListener('change', (event) =>
+        event.target.checked ? element.setAttribute('tearable', '') : element.removeAttribute('tearable'),
+      );
+      document.querySelector('#page-edges').addEventListener('change', (event) =>
+        event.target.checked ? element.setAttribute('page-edges', '') : element.removeAttribute('page-edges'),
+      );
+      document.querySelector('#edit-bookmarks').addEventListener('change', (event) =>
+        event.target.checked ? element.setAttribute('edit-bookmarks', '') : element.removeAttribute('edit-bookmarks'),
+      );
+      document.querySelector('#nav-buttons').addEventListener('change', (event) =>
+        event.target.checked ? element.setAttribute('nav-buttons', '') : element.removeAttribute('nav-buttons'),
+      );
+      document.querySelector('#thumbnails').addEventListener('change', (event) =>
+        (document.querySelector('book-turn-thumbnails').hidden = !event.target.checked),
+      );
+      document.querySelector('#hard-cover').addEventListener('change', (event) =>
+        event.target.checked ? element.setAttribute('hard-cover', '') : element.removeAttribute('hard-cover'),
+      );
+      document.querySelector('#rtl').addEventListener('change', (event) =>
+        event.target.checked ? element.setAttribute('direction', 'rtl') : element.removeAttribute('direction'),
+      );
+      defineBookTurn();
+    </script>
+  </body>
+</html>
