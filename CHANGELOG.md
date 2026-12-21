@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+### Patch Changes
+
+- 8076c05: The package's homepage is now the website, https://bookturn.pages.dev, with live demos of every feature
+
 ## 0.1.0
 
 First release.
