@@ -630,7 +630,8 @@ pnpm build
 
 A pull request that changes what users get carries a changeset: run `pnpm changeset`, pick patch,
 minor or major (before 1.0, minor for a breaking change) and write one line for the changelog.
-Releases go out from `main` on their own once the "Version Packages" pull request is merged.
+Merging the "Version Packages" pull request sends the release to npm's stage queue; it goes live
+once a maintainer approves it there with two-factor authentication.
 
 ## License
 
