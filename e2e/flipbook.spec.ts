@@ -63,7 +63,8 @@ test('changing the layout does not play a turn', async ({ page }) => {
   await page.getByRole('button', { name: 'Next page' }).click();
   await page.getByRole('button', { name: 'Next page' }).click();
   await expect(page.getByTestId('spread')).toHaveText('Page 4–5 / 16');
-  await page.waitForTimeout(900);
+  // The spread changes as the turn starts: wait for it to end, however slow the runner is
+  await expect(page.locator('.log')).toHaveText(/^flipEnd 4–5/);
   const before = await page.locator('.log').textContent();
   await page.locator('input[name=cover]').uncheck();
   await expect(page.getByTestId('spread')).toHaveText('Page 3–4 / 16');
