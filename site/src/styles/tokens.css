@@ -1,0 +1,84 @@
+/*
+ * bookturn brand tokens.
+ *
+ * A reading room by day: warm uncoated paper for the ground, printing ink for text, the book's
+ * blue-black cloth board for dark surfaces, and one printer's vermilion for what matters.
+ * Type is Newsreader, an editorial serif with optical sizes, for everything that is read;
+ * the system sans for small interface labels; the system mono for code.
+ */
+:root {
+  /* Paper */
+  --paper: #f5f0e6;
+  --paper-sunk: #ece5d8;
+  /* The desk the hero book lies on: a step darker than paper, so white pages stand out */
+  --desk: #e9e1d1;
+  --paper-raised: #fbf8f2;
+  --rule: #ddd4c4;
+  --rule-strong: #c9bea9;
+
+  /* Ink */
+  --ink: #1d1a16;
+  --ink-2: #4a443b;
+  --ink-3: #675f53; /* 4.8:1 on the desk, 5.5:1 on paper */
+
+  /* Cloth board (dark surfaces) */
+  --board: #172334;
+  --board-raised: #1f2d41;
+  --board-rule: rgb(233 227 214 / 0.12);
+  --board-ink: #e9e3d6;
+  --board-ink-2: #a9b0ba;
+
+  /* Vermilion */
+  --accent: #b3401f;
+  --accent-on-board: #e0573c;
+  --accent-tint: #f0d2c4;
+  --accent-ink: #8f3218; /* vermilion for text on tints: 6:1 on the accent tint */
+
+  /*
+   * Book cloth: the colours of the boards and swatches a binder keeps at hand. They are the
+   * desks the feature demos lie on, and the cool ground of the showcase, so scans in warm paper
+   * stand out from it. Surfaces only; text stays in ink.
+   */
+  --cloth-rose: #f0e0d6;
+  --cloth-sage: #dfe5d9;
+  --cloth-blue: #dae2e8;
+  --cloth-ochre: #efe4c9;
+  --cool: #e3e8ea;
+  --cool-rule: #cbd3d7;
+
+  /* Type */
+  --serif: 'Newsreader Variable', 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Space: 4 · 8 · 12 · 16 · 24 · 32 · 48 · 64 · 96 · 128 */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+  --s9: 96px;
+  --s10: 128px;
+
+  --radius: 6px;
+  --radius-small: 4px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --container: 1200px;
+}
+
+/*
+ * Chinese pages. Newsreader stays first, so Latin words and figures keep the brand's face; Han
+ * characters fall through to a serif drawn for them (loaded by main.ts on these pages only).
+ */
+:root:lang(zh-Hant) {
+  --serif: 'Newsreader Variable', 'Noto Serif TC Variable', 'Songti TC', 'PMingLiU', serif;
+  --sans: ui-sans-serif, system-ui, -apple-system, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+}
+:root:lang(zh-Hans) {
+  --serif: 'Newsreader Variable', 'Noto Serif SC Variable', 'Songti SC', 'SimSun', serif;
+  --sans: ui-sans-serif, system-ui, -apple-system, 'PingFang SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+}
+

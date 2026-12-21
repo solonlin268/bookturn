@@ -1,0 +1,146 @@
+/*
+ * What is printed on the pages. Each page is a size container, so type and spacing are in cqh /
+ * cqw and scale with the book (and stay sharp when it zooms). Ink is dark on purpose: on newsprint
+ * it shows through the back of a turning sheet.
+ */
+/*
+ * The frame is the element the book reads a page's paper colour from (its first child), so it
+ * carries the paper too: what a torn-out sheet leaves in the spine, and the page edges, match it
+ */
+.pg-frame { --page-paper: #f8f4ec; container-type: size; width: 100%; height: 100%; background: var(--page-paper); }
+
+.pg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--page-paper);
+  color: #221f1b;
+  font-family: var(--serif);
+  user-select: none;
+}
+
+.pg-folio {
+  position: absolute;
+  bottom: 5cqh;
+  left: 0;
+  right: 0;
+  color: #8a8278;
+  font-size: 2.6cqh;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Boards ── */
+
+.pg-board {
+  display: flex;
+  flex-direction: column;
+  padding: 10cqh 10cqw;
+  background: var(--board);
+  color: var(--board-ink);
+}
+.pg-mark { width: 22cqw; height: auto; }
+
+.pg-cover-name {
+  margin-top: auto;
+  font-size: 13cqh;
+  font-weight: 600;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  font-variation-settings: 'opsz' 72;
+  color: #f6f1e7;
+}
+.pg-cover-line { margin-top: 2.5cqh; font-size: 4cqh; color: var(--board-ink-2); }
+.pg-cover-foot { margin-top: 10cqh; padding-top: 2.5cqh; border-top: 1px solid var(--board-rule); font-family: var(--sans); font-size: 2.4cqh; color: var(--board-ink-2); }
+.pg-cover-small .pg-cover-name { font-size: 9cqh; }
+
+.pg-back { align-items: center; justify-content: flex-end; }
+.pg-back .pg-mark { width: 12cqw; opacity: 0.85; }
+.pg-back-url { margin-top: 2cqh; font-family: var(--sans); font-size: 2.2cqh; color: var(--board-ink-2); }
+
+.pg-mini-board { justify-content: flex-end; padding: 8cqh 9cqw; }
+
+/* ── Endpapers: plain coloured stock, as in a cloth-bound book ── */
+
+.pg-endpaper {
+  background: #a5442a;
+  /* A faint laid-paper grain */
+  background-image: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 0.9cqw);
+}
+
+/* ── Text pages ── */
+
+.pg-text { padding: 9cqh 10cqw 12cqh; }
+.pg-run { font-family: var(--sans); font-size: 2.2cqh; color: #8a8278; }
+.pg-chapter {
+  margin-top: 20cqh;
+  font-size: 4cqh;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.pg-text h2 {
+  margin-top: 1.5cqh;
+  font-size: 7.8cqh;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variation-settings: 'opsz' 60;
+}
+.pg-text h2 + p { margin-top: 4cqh; }
+.pg-text p:not(.pg-run, .pg-chapter) { font-size: 3.3cqh; line-height: 1.45; color: #3a352f; hyphens: auto; }
+
+.pg-install h2 { margin-top: 26cqh; }
+.pg-install code {
+  display: block;
+  margin-top: 5cqh;
+  padding: 2.4cqh 3cqw;
+  border-radius: 0.8cqh;
+  background: var(--board);
+  color: var(--board-ink);
+  font-size: 2.6cqh;
+}
+
+.pg-article h2 { margin: 8cqh 0 0; font-size: 6.6cqh; }
+.pg-article p + p { margin-top: 2.4cqh; }
+.pg-article .drop::first-letter {
+  float: left;
+  margin: 0.6cqh 1.6cqw 0 0;
+  font-size: 10cqh;
+  line-height: 0.8;
+  color: var(--accent);
+}
+
+/* ── Mini pages: a sketch of print ── */
+
+.pg-mini { display: flex; flex-direction: column; gap: 3cqh; padding: 10cqh 11cqw 14cqh; }
+.pg-mini i { display: block; height: 2.4cqh; border-radius: 1cqh; background: #cfc6b6; flex: none; }
+.pg-mini i.short { width: 60%; }
+.pg-mini-title { display: block; height: 5cqh; width: 75%; border-radius: 1cqh; background: #3a352f; flex: none; margin-bottom: 1cqh; }
+.pg-mini-picture { height: 30cqh; overflow: hidden; flex: none; }
+.pg-scene { display: block; width: 100%; height: 100%; }
+.pg-mini .pg-folio { font-size: 3.2cqh; }
+
+/* A photo book: the picture runs to the edges */
+.pg-photo { background: #f8f4ec; }
+.pg-photo .pg-scene { position: absolute; inset: 6cqh 7cqw 12cqh; width: auto; height: auto; }
+.pg-photo .pg-folio { bottom: 4cqh; }
+
+/* A broadsheet */
+.pg-news { gap: 2cqh; padding: 8cqh 7cqw 12cqh; background: #efebe2; }
+.pg-news-mast { display: block; height: 6cqh; width: 70%; margin: 0 auto; border-radius: 0.6cqh; background: #221f1b; flex: none; }
+.pg-news-head { display: block; height: 3.6cqh; width: 90%; border-top: 0.5cqh double #221f1b; padding-top: 1.5cqh; background: #3a352f content-box; flex: none; }
+.pg-news-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3cqw; }
+.pg-news-cols > div { display: flex; flex-direction: column; gap: 2cqh; }
+.pg-news i { height: 1.6cqh; }
+.pg-news .pg-mini-picture { height: 18cqh; }
+
+/* A big folio for riffling */
+.pg-numeral { justify-content: flex-end; }
+.pg-numeral span { font-size: 34cqh; line-height: 0.8; letter-spacing: -0.04em; color: #221f1b; font-variant-numeric: tabular-nums; font-variation-settings: 'opsz' 72; }
+.pg-numeral span ~ i { background: #d9d0c0; }
+.pg-numeral .pg-folio { display: none; }
+
+/* Vertical text, read from the right */
+.pg-vertical { flex-direction: row-reverse; align-items: flex-start; gap: 4cqw; padding: 10cqh 11cqw 14cqh; }
+.pg-vertical b { width: 4.5cqw; height: 45%; border-radius: 1cqw; background: #b3401f; flex: none; }
+.pg-vertical i { width: 2.6cqw; border-radius: 1cqw; flex: none; }

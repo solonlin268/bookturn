@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>html { background: #e9e1d1; }</style>
+    <title>404 · {{name}}</title>
+    <!-- Served for every address that isn't a page (Cloudflare Pages), so it must not be indexed -->
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/styles/index.css" />
+    <script type="module">
+      import '@fontsource-variable/newsreader/opsz.css';
+    </script>
+  </head>
+  <body class="not-found">
+    <main class="container">
+      <a class="lockup" href="/">
+        <img src="/mark.svg" alt="" width="30" height="30" />
+        <span>{{name}}</span>
+      </a>
+      <p class="not-found-code">404</p>
+      <div class="not-found-messages">
+        <!--@notFound-->
+      </div>
+    </main>
+  </body>
+</html>
