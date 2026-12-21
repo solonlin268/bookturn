@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="{{lang}}" data-locale="{{locale}}">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- The desk colour before the stylesheet arrives (in dev it comes with the scripts), so a page never flashes white -->
+    <style>html { background: #e9e1d1; }</style>
+    <title>{{name}} · {{tagline}}</title>
+    <meta name="description" content="{{summary}}" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="canonical" href="{{url}}{{home}}" />
+    <!--@alternates-->
+    <meta name="theme-color" content="#e9e1d1" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="{{name}}" />
+    <meta property="og:title" content="{{name}} · {{tagline}}" />
+    <meta property="og:description" content="{{summary}}" />
+    <meta property="og:url" content="{{url}}{{home}}" />
+    <meta property="og:locale" content="{{ogLocale}}" />
+    <!--@ogLocales-->
+    <meta property="og:image" content="{{url}}{{ogImage}}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="{{name}} · {{tagline}}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!--@structuredData-->
+  </head>
+  <body>
+    <a class="skip" href="#main">{{skip}}</a>
+
+    <header class="site-header">
+      <div class="container header-row">
+        <a class="lockup" href="{{home}}" aria-label="{{homeLabel}}">
+          <img src="/mark.svg" alt="" width="30" height="30" />
+          <span>{{name}}</span>
+        </a>
+        <nav class="site-nav" aria-label="{{navMain}}">
+          <a href="#features">{{navFeatures}}</a>
+          <a href="#showcase">{{navShowcase}}</a>
+          <a href="#playground">{{navPlayground}}</a>
+          <a href="{{docs}}">{{navDocs}}</a>
+          <a class="nav-github" href="{{github}}"><svg class="icon-github" viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>GitHub</span></a>
+        </nav>
+        <!--@languages-->
+        <details class="menu">
+          <summary>{{menu}}</summary>
+          <nav aria-label="{{menu}}">
+            <a href="#features">{{navFeatures}}</a>
+            <a href="#showcase">{{navShowcase}}</a>
+            <a href="#playground">{{navPlayground}}</a>
+            <a href="#get-started">{{getStarted}}</a>
+            <a href="{{docs}}">{{navDocs}}</a>
+            <a class="link-github" href="{{github}}"><svg class="icon-github" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>GitHub</span></a>
+          </nav>
+        </details>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero-band">
+        <div class="hero container">
+        <div class="hero-copy">
+          <p class="hero-meta">{{openSource}} · v{{version}}</p>
+          <h1><!--@headline--></h1>
+          <p class="lede">{{description}}</p>
+          <div class="hero-actions">
+            <button type="button" class="install" data-copy="{{install}}">
+              <code>{{install}}</code>
+              <span class="install-state" aria-live="polite">{{copy}}</span>
+            </button>
+            <a class="button button-accent" href="#get-started">{{getStarted}}</a>
+          </div>
+          <p class="licence-note">{{licence}}</p>
+        </div>
+        <div class="hero-stage">
+          <div class="book" id="hero-book"></div>
+          <p class="stage-hint">{{stageHint}}</p>
+        </div>
+        </div>
+      </section>
+
+      <section class="section" id="features" aria-labelledby="features-title">
+        <div class="container">
+          <header class="section-head">
+            <p class="kicker"><span>01</span>{{navFeatures}}</p>
+            <h2 id="features-title">{{featuresTitle}}</h2>
+            <p>{{featuresLede}}</p>
+          </header>
+          <div class="feature-grid">
+            <!--@features-->
+          </div>
+          <ul class="extras">
+            <!--@extras-->
+          </ul>
+        </div>
+      </section>
+
+      <section class="section section-cool" id="showcase" aria-labelledby="showcase-title">
+        <div class="container">
+          <header class="section-head">
+            <p class="kicker"><span>02</span>{{navShowcase}}</p>
+            <h2 id="showcase-title">{{showcaseTitle}}</h2>
+            <p>{{showcaseLede}}</p>
+          </header>
+          <div role="tablist" class="tabs" aria-label="{{showcaseTabs}}"><!--@showcase--></div>
+          <div class="showcase">
+            <div class="showcase-stage"><div class="book" id="showcase-book" role="tabpanel"></div></div>
+            <div class="showcase-text">
+              <h3 id="showcase-title-book"><!--@showcaseTitle--></h3>
+              <p id="showcase-body"><!--@showcaseBody--></p>
+              <p class="showcase-hint">{{zoomHint}}</p>
+              <p class="showcase-credit" id="showcase-credit" hidden></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section-desk" id="playground" aria-labelledby="playground-title">
+        <div class="container">
+          <header class="section-head">
+            <p class="kicker"><span>03</span>{{navPlayground}}</p>
+            <h2 id="playground-title">{{playgroundTitle}}</h2>
+            <p>{{playgroundLede}}</p>
+          </header>
+          <div class="playground">
+            <div class="playground-stage">
+              <div class="book" id="playground-book"></div>
+              <div class="playground-thumbnails" hidden></div>
+              <div class="source">
+                <label class="chip chip-dark source-pick">
+                  <input type="file" accept="image/*,application/pdf" multiple />
+                  {{ownFiles}}
+                </label>
+                <button type="button" class="chip chip-dark" data-sample hidden>{{backToSample}}</button>
+                <span class="source-status" aria-live="polite">{{dropHint}}</span>
+              </div>
+            </div>
+            <form class="playground-controls" aria-label="{{options}}">
+              <!--@controls-->
+            </form>
+            <div class="playground-code" id="get-started">
+              <div class="code-head">
+                <div role="tablist" aria-label="{{framework}}"><!--@frameworks--></div>
+                <button type="button" class="chip chip-dark" data-copy-from="playground-code">{{copy}}</button>
+              </div>
+              <pre><code id="playground-code" role="tabpanel"></code></pre>
+              <div class="install-row">
+                <button type="button" class="install install-dark" data-copy="{{install}}">
+                  <code>{{install}}</code>
+                  <span class="install-state" aria-live="polite">{{copy}}</span>
+                </button>
+                <p class="licence-note licence-note-dark">{{licence}}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <footer class="site-footer">
+      <div class="container footer-row">
+        <a class="lockup lockup-small" href="{{home}}">
+          <img src="/mark.svg" alt="" width="22" height="22" />
+          <span>{{name}}</span>
+        </a>
+        <nav aria-label="{{footer}}">
+          <a class="link-github" href="{{github}}"><svg class="icon-github" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg><span>GitHub</span></a>
+          <a class="link-npm" href="{{npm}}"><svg class="icon-npm" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M1.763 0C.786 0 0 .786 0 1.763v20.474C0 23.214.786 24 1.763 24h20.474c.977 0 1.763-.786 1.763-1.763V1.763C24 .786 23.214 0 22.237 0zM5.13 5.323l13.837.019-.009 13.836h-3.464l.01-10.382h-3.456L12.04 19.17H5.113z"/></svg><span>npm</span></a>
+          <a href="{{docs}}">{{navDocs}}</a>
+        </nav>
+        <p>{{mitLicense}} · © {{year}} {{author}}</p>
+      </div>
+    </footer>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

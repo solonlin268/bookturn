@@ -1,5 +1,7 @@
 node_modules
 dist
 demo/dist
+site/dist
 test-results
 playwright-report
+site/scripts/sources

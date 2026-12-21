@@ -1,0 +1,247 @@
+/**
+ * Build-time HTML for the content files. vite.config.ts swaps each <!--@slot--> in index.html for
+ * the matching function's output, once per language, so the sections are static HTML (crawlable,
+ * no flash on load) and main.ts only brings them to life.
+ */
+import { extras, features } from './content/features';
+import { controls } from './content/playground';
+import { offers, site } from './content/site';
+import { showcase } from './content/showcase';
+import { frameworks } from './content/snippets';
+import { page } from './content/ui';
+import { LOCALE_INFO, LOCALES, type Locale } from './i18n';
+
+export function escape(text: string) {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+const live = <T extends { draft?: boolean }>(items: T[]) => items.filter((item) => !item.draft);
+
+function renderFeatures(locale: Locale) {
+  return live(features)
+    .map((feature) => {
+      const title = feature.title[locale];
+      const demo = feature.demo
+        ? `<div class="feature-demo" data-demo="${feature.id}" role="group" aria-label="${escape(title)}"></div>`
+        : '';
+      const chosen = feature.demo?.chosen;
+      const pressed = (index: number) => (chosen === undefined ? '' : ` aria-pressed="${index === chosen}"`);
+      const actions = feature.demo?.actions?.length
+        ? `<div class="feature-actions">${feature.demo.actions
+            .map(
+              (action, index) =>
+                `<button type="button" class="chip" data-action="${index}"${pressed(index)}>${escape(action.label[locale])}</button>`,
+            )
+            .join('')}</div>`
+        : '';
+      const hint = feature.hint ? `<p class="feature-hint">${escape(feature.hint[locale])}</p>` : '';
+      return `<article class="feature${feature.wide ? ' feature-wide' : ''}${feature.double ? ' feature-double' : ''}" id="feature-${feature.id}">
+  ${demo}
+  <div class="feature-text">
+    <h3>${escape(title)}</h3>
+    <p>${escape(feature.body[locale])}</p>
+    ${hint}${actions}
+  </div>
+</article>`;
+    })
+    .join('\n');
+}
+
+function renderExtras(locale: Locale) {
+  return live(extras)
+    .map((extra) => `<li><h3>${escape(extra.title[locale])}</h3><p>${escape(extra.body[locale])}</p></li>`)
+    .join('\n');
+}
+
+function renderControls(locale: Locale) {
+  return controls
+    .map((control) => {
+      const label = escape(control.label[locale]);
+      if (control.type === 'choice') {
+        const options = control.choices
+          .map(
+            ([value, text]) =>
+              `<label><input type="radio" name="${control.key}" value="${value}"${value === control.initial ? ' checked' : ''} /><span>${escape(text[locale])}</span></label>`,
+          )
+          .join('');
+        return `<fieldset class="control control-choice"><legend>${label}</legend><div class="segmented">${options}</div></fieldset>`;
+      }
+      if (control.type === 'toggle') {
+        return `<label class="control control-toggle"><span>${label}</span><input type="checkbox" role="switch" name="${control.key}"${control.initial ? ' checked' : ''} /></label>`;
+      }
+      return `<label class="control control-range"><span>${label} <output>${control.initial} ${control.unit}</output></span><input type="range" name="${control.key}" min="${control.min}" max="${control.max}" step="${control.step}" value="${control.initial}" /></label>`;
+    })
+    .join('\n');
+}
+
+/** Tabs for the showcase books; the first is shown on load */
+function renderShowcase(locale: Locale) {
+  return showcase
+    .map(
+      (book, index) =>
+        `<button type="button" role="tab" data-book="${book.id}" aria-controls="showcase-book" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}">${escape(book.label[locale])}</button>`,
+    )
+    .join('');
+}
+
+/** Tabs over the playground code; main.ts writes the code for the selected one */
+function renderFrameworks() {
+  return frameworks
+    .map(
+      (framework, index) =>
+        `<button type="button" role="tab" data-framework="${framework.id}" aria-controls="playground-code" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}">${escape(framework.label)}</button>`,
+    )
+    .join('');
+}
+
+/**
+ * The offers section (not on the page for now, see site.ts). With a single offer it is a slim
+ * band; with more it becomes a row of cards with a heading.
+ */
+function renderOffers(locale: Locale) {
+  const current = live(offers);
+  const cta = (offer: (typeof offers)[number], quiet = true) =>
+    offer.cta
+      ? `<a class="button${quiet ? ' button-quiet' : ''}" href="${escape(offer.cta.href)}">${escape(offer.cta.label[locale])}</a>`
+      : '';
+  if (current.length === 1) {
+    const [offer] = current as [(typeof offers)[number]];
+    return `<div class="offer-band">
+  <div>
+    <h2 id="license-title">${escape(offer.title[locale])} <span class="offer-price">${escape(offer.price[locale])}</span></h2>
+    <p>${escape(offer.body[locale])}</p>
+  </div>
+  ${cta(offer)}
+</div>`;
+  }
+  const cards = current
+    .map((offer) => {
+      const points = offer.points.length
+        ? `<ul>${offer.points.map((point) => `<li>${escape(point[locale])}</li>`).join('')}</ul>`
+        : '';
+      return `<article class="offer">
+  <header><h3>${escape(offer.title[locale])}</h3><p class="offer-price">${escape(offer.price[locale])}</p></header>
+  <p>${escape(offer.body[locale])}</p>
+  ${points}${cta(offer)}
+</article>`;
+    })
+    .join('\n');
+  return `<div class="offers-block">
+  <header class="section-head"><h2 id="license-title">${escape(page.offersTitle[locale])}</h2></header>
+  <div class="offers">${cards}</div>
+</div>`;
+}
+
+/** The headline, its promise in vermilion */
+function renderHeadline(locale: Locale) {
+  const text = escape(site.tagline[locale]);
+  const emphasis = escape(site.emphasis[locale]);
+  return text.includes(emphasis) ? text.replace(emphasis, `<em>${emphasis}</em>`) : text;
+}
+
+/** The language menu: every language by its own name, the current one marked */
+function renderLanguages(locale: Locale) {
+  const links = LOCALES.map((other) => {
+    const { lang, path, name } = LOCALE_INFO[other];
+    const current = other === locale ? ' aria-current="true"' : '';
+    return `<li><a href="${path}" hreflang="${lang}" lang="${lang}" data-language${current}>${escape(name)}</a></li>`;
+  }).join('');
+  const name = escape(LOCALE_INFO[locale].name);
+  return `<details class="language">
+  <summary aria-label="${escape(page.language[locale])}: ${name}">${name}</summary>
+  <ul>${links}</ul>
+</details>`;
+}
+
+/** <link rel="alternate"> to every language, for search engines */
+function renderAlternates() {
+  const links = LOCALES.map(
+    (locale) => `<link rel="alternate" hreflang="${LOCALE_INFO[locale].lang}" href="${site.url}${LOCALE_INFO[locale].path}" />`,
+  );
+  links.push(`<link rel="alternate" hreflang="x-default" href="${site.url}/" />`);
+  return links.join('\n    ');
+}
+
+/** The 404 page's message, in every language: the address doesn't say which one the reader wants */
+function renderNotFound() {
+  return LOCALES.map((locale) => {
+    const { lang, path } = LOCALE_INFO[locale];
+    return `<section lang="${lang}">
+  <h2>${escape(page.notFoundTitle[locale])}</h2>
+  <p>${escape(page.notFoundBody[locale])}</p>
+  <a class="button button-accent" href="${path}">${escape(page.notFoundHome[locale])}</a>
+</section>`;
+  }).join('\n');
+}
+
+/** The other languages' share cards, for Open Graph */
+function renderOgLocales(locale: Locale) {
+  return LOCALES.filter((other) => other !== locale)
+    .map((other) => `<meta property="og:locale:alternate" content="${LOCALE_INFO[other].og}" />`)
+    .join('\n    ');
+}
+
+/** What the page is about, for search engines: an open-source library and where its code lives */
+function renderStructuredData(locale: Locale, version: string) {
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareSourceCode',
+    name: site.name,
+    description: site.summary[locale],
+    url: `${site.url}${LOCALE_INFO[locale].path}`,
+    codeRepository: site.links.github,
+    programmingLanguage: 'TypeScript',
+    runtimePlatform: 'Web browser',
+    license: 'https://opensource.org/licenses/MIT',
+    version,
+    inLanguage: LOCALE_INFO[locale].lang,
+    author: { '@type': 'Person', name: site.author },
+  };
+  // A '<' in the JSON could close the script element early
+  return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
+}
+
+export function slots(locale: Locale, version: string): Record<string, string> {
+  return {
+    features: renderFeatures(locale),
+    extras: renderExtras(locale),
+    controls: renderControls(locale),
+    frameworks: renderFrameworks(),
+    showcase: renderShowcase(locale),
+    showcaseTitle: escape(showcase[0]!.title[locale]),
+    showcaseBody: escape(showcase[0]!.body[locale]),
+    offers: renderOffers(locale),
+    headline: renderHeadline(locale),
+    languages: renderLanguages(locale),
+    alternates: renderAlternates(),
+    ogLocales: renderOgLocales(locale),
+    structuredData: renderStructuredData(locale, version),
+    notFound: renderNotFound(),
+  };
+}
+
+/** Values for {{key}} in index.html: the brand, the page's own words, and the language */
+export function values(version: string, locale: Locale): Record<string, string> {
+  const info = LOCALE_INFO[locale];
+  return {
+    ...Object.fromEntries(Object.entries(page).map(([key, text]) => [key, text[locale]])),
+    name: site.name,
+    tagline: site.tagline[locale].replaceAll('\u200b', ''),
+    description: site.description[locale],
+    summary: site.summary[locale],
+    ogImage: locale === 'en' ? '/og.png' : `/og-${locale}.png`,
+    install: site.install,
+    licence: site.licence[locale],
+    url: site.url,
+    author: site.author,
+    github: site.links.github,
+    npm: site.links.npm,
+    docs: site.links.docs,
+    version,
+    year: String(new Date().getFullYear()),
+    locale,
+    lang: info.lang,
+    home: info.path,
+    ogLocale: info.og,
+  };
+}

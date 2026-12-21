@@ -1,0 +1,209 @@
+/**
+ * The playground: options on the right, the book on the left, and under it the code for the
+ * visitor's framework. Visitors can also put their own images or a PDF in the book; files never
+ * leave the browser.
+ */
+import { createThumbnails, type Thumbnails } from '../../src/dom';
+import { type Flipbook, type FlipbookOptions, mountImages, mountPlayground, playgroundThumbnail } from './books';
+import { controls } from './content/playground';
+import { type Changed, frameworks } from './content/snippets';
+import { runtime } from './content/ui';
+import { highlight } from './highlight';
+import { pageLocale } from './i18n';
+import { $, tablist } from './ui';
+
+type Values = Record<string, boolean | number | string>;
+
+const locale = pageLocale();
+
+/** Most pages a PDF is turned into; a whole book of scans would take a while in a browser */
+const PDF_PAGE_LIMIT = 60;
+/** Height a PDF page is drawn at; sharp up to about 2× zoom at most sizes */
+const PDF_PAGE_HEIGHT = 1600;
+
+export function setUpPlayground() {
+  const form = $<HTMLFormElement>('.playground-controls');
+  const found = $('#playground-book');
+  const output = $('#playground-code');
+  const stage = $('.playground-stage');
+  if (!form || !found || !output || !stage) return;
+  const container: HTMLElement = found;
+
+  const read = (): Values => {
+    const values: Values = {};
+    const data = new FormData(form);
+    for (const control of controls) {
+      if (control.type === 'toggle') values[control.key] = data.has(control.key);
+      else if (control.type === 'range') values[control.key] = Number(data.get(control.key));
+      else values[control.key] = String(data.get(control.key));
+    }
+    return values;
+  };
+  /** What the book itself takes: every value but those that turn on parts of their own */
+  const bookOptions = (): Partial<FlipbookOptions> => {
+    const values = read();
+    for (const control of controls) if (control.type === 'toggle' && control.part) delete values[control.key];
+    return values as Partial<FlipbookOptions>;
+  };
+
+  // ── Code ──
+  let framework = frameworks[0]!;
+  const writeCode = () => {
+    const values = read();
+    const changed: Changed = controls
+      .filter((control) => values[control.key] !== control.libraryDefault)
+      .map((control) => [control.key, values[control.key]!]);
+    const code = framework.code(changed);
+    output.innerHTML = highlight(code);
+    output.dataset.raw = code;
+  };
+  const tabs = $('.code-head [role="tablist"]');
+  if (tabs) {
+    tablist(tabs, (tab) => {
+      framework = frameworks.find((item) => item.id === tab.dataset.framework) ?? framework;
+      writeCode();
+    });
+  }
+
+  // ── Book ──
+  let book: Flipbook = mountPlayground(container, bookOptions());
+
+  // ── Thumbnails: a strip under the book, linked to whichever book is in the stage ──
+  const strip = $('.playground-thumbnails', stage);
+  let thumbnails: null | Thumbnails = null;
+  /** The visitor's own images bring their own thumbnails; the sample book's are drawn */
+  let sampleInStage = true;
+  const updateThumbnails = () => {
+    thumbnails?.destroy();
+    thumbnails = null;
+    const on = Boolean(read().thumbnails);
+    if (strip) strip.hidden = !on;
+    if (strip && on) thumbnails = createThumbnails(strip, book, {
+        label: runtime.thumbnails[locale],
+        renderThumbnail: sampleInStage ? (page) => playgroundThumbnail(page) : undefined,
+        size: 64,
+      });
+  };
+  updateThumbnails();
+  writeCode();
+  form.addEventListener('input', (event) => {
+    book.setOptions(bookOptions());
+    if ((event.target as HTMLInputElement).name === 'thumbnails') updateThumbnails();
+    writeCode();
+    const target = event.target as HTMLInputElement;
+    if (target.type === 'range') {
+      const control = controls.find((item) => item.key === target.name);
+      const value = target.closest('label')?.querySelector('output');
+      if (value && control?.type === 'range') value.textContent = `${target.value} ${control.unit}`;
+    }
+  });
+
+  // ── The visitor's own pages ──
+  const input = $<HTMLInputElement>('input[type="file"]', stage);
+  const sample = $<HTMLButtonElement>('[data-sample]', stage);
+  const status = $('.source-status', stage);
+  const defaultStatus = status?.textContent ?? '';
+  let urls: string[] = [];
+
+  const say = (text: string) => {
+    if (status) status.textContent = text;
+  };
+  const replaceBook = (mount: () => Flipbook) => {
+    thumbnails?.destroy();
+    thumbnails = null;
+    book.destroy();
+    container.replaceChildren();
+    book = mount();
+    updateThumbnails();
+  };
+  const release = () => {
+    urls.forEach((url) => URL.revokeObjectURL(url));
+    urls = [];
+  };
+
+  async function open(files: File[]) {
+    const pdf = files.find((file) => file.type === 'application/pdf');
+    const images = files
+      .filter((file) => file.type.startsWith('image/'))
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    if (!pdf && !images.length) return say(runtime.notAFile[locale]);
+    try {
+      const next = pdf ? await renderPdf(pdf, say) : images.map((file) => URL.createObjectURL(file));
+      const ratio = await aspectRatio(next[0]!);
+      release();
+      urls = next;
+      sampleInStage = false;
+      replaceBook(() => mountImages(container, urls, ratio, bookOptions()));
+      say(runtime.loaded[locale](urls.length, pdf ? pdf.name : runtime.images[locale](images.length)));
+      if (sample) sample.hidden = false;
+    } catch {
+      say(runtime.cantOpen[locale]);
+    }
+  }
+
+  input?.addEventListener('change', () => {
+    if (input.files?.length) void open([...input.files]);
+    input.value = '';
+  });
+  sample?.addEventListener('click', () => {
+    release();
+    sampleInStage = true;
+    replaceBook(() => mountPlayground(container, bookOptions()));
+    sample.hidden = true;
+    say(defaultStatus);
+  });
+  stage.addEventListener('dragover', (event) => {
+    if (!event.dataTransfer?.types.includes('Files')) return;
+    event.preventDefault();
+    stage.classList.add('dropping');
+  });
+  stage.addEventListener('dragleave', (event) => {
+    if (!stage.contains(event.relatedTarget as Node | null)) stage.classList.remove('dropping');
+  });
+  stage.addEventListener('drop', (event) => {
+    event.preventDefault();
+    stage.classList.remove('dropping');
+    if (event.dataTransfer?.files.length) void open([...event.dataTransfer.files]);
+  });
+}
+
+/** Page width / height of the first page, so the book takes the shape of the visitor's pages */
+function aspectRatio(src: string) {
+  return new Promise<number>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image.naturalWidth / image.naturalHeight);
+    image.onerror = reject;
+    image.src = src;
+  });
+}
+
+/** Draw each page of a PDF into a JPEG; pdf.js is only loaded when someone drops a PDF */
+async function renderPdf(file: File, say: (text: string) => void) {
+  say(runtime.openingPdf[locale]);
+  const [pdfjs, worker] = await Promise.all([
+    import('pdfjs-dist'),
+    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+  ]);
+  pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+  const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
+  const document = await task.promise;
+  const count = Math.min(document.numPages, PDF_PAGE_LIMIT);
+  const urls: string[] = [];
+  for (let number = 1; number <= count; number += 1) {
+    say(runtime.drawingPage[locale](number, count));
+    const page = await document.getPage(number);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: PDF_PAGE_HEIGHT / base.height });
+    const canvas = Object.assign(window.document.createElement('canvas'), {
+      width: Math.round(viewport.width),
+      height: Math.round(viewport.height),
+    });
+    await page.render({ canvas, viewport }).promise;
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
+    if (blob) urls.push(URL.createObjectURL(blob));
+    page.cleanup();
+  }
+  await task.destroy();
+  if (!urls.length) throw new Error('No pages');
+  return urls;
+}
