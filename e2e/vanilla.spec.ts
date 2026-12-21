@@ -335,8 +335,11 @@ test('bookmarks: a tab goes with its page when it is torn out, and comes back wi
   await page.mouse.down();
   for (let i = 1; i <= 15; i++) await page.mouse.move(start.x + ((spineX - start.x) * i) / 15, start.y);
   await page.waitForTimeout(300);
+  // Far past the spine but inside the window: Firefox drops pointer events outside it,
+  // so a release out there would never arrive
+  const far = { x: Math.max(r.x - 150, 2), y: Math.max(r.y - 150, 2) };
   for (let i = 1; i <= 20; i++) {
-    await page.mouse.move(spineX + ((r.x - 150 - spineX) * i) / 20, start.y + ((r.y - 150 - start.y) * i) / 20);
+    await page.mouse.move(spineX + ((far.x - spineX) * i) / 20, start.y + ((far.y - start.y) * i) / 20);
     await page.waitForTimeout(16);
   }
   await page.mouse.up();
@@ -469,8 +472,11 @@ test('bookmarks: a tab goes over with its turning sheet, and away with a torn-ou
   await page.mouse.down();
   for (let i = 1; i <= 15; i++) await page.mouse.move(start.x + ((spineX - start.x) * i) / 15, start.y);
   await page.waitForTimeout(300);
+  // Far past the spine but inside the window: Firefox drops pointer events outside it,
+  // so a release out there would never arrive
+  const far = { x: Math.max(r.x - 150, 2), y: Math.max(r.y - 150, 2) };
   for (let i = 1; i <= 20; i++) {
-    await page.mouse.move(spineX + ((r.x - 150 - spineX) * i) / 20, start.y + ((r.y - 150 - start.y) * i) / 20);
+    await page.mouse.move(spineX + ((far.x - spineX) * i) / 20, start.y + ((far.y - start.y) * i) / 20);
     await page.waitForTimeout(16);
   }
   await page.mouse.up();
