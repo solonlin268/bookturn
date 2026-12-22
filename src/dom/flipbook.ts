@@ -121,8 +121,8 @@ export interface FlipbookOptions {
   pageLabel?: (page: number) => string;
   /**
    * Show the edges of the stacked pages on either side, as thick as the pages on that side: the
-   * left grows as you read. Hover a stack to see which page is where; click or drag along it to
-   * go there. Takes a little room beside the book. Default false
+   * left grows as you read. Only to look at: a drag that starts on them is a drag on the page.
+   * Takes a little room beside the book. Default false
    */
   pageEdges?: boolean;
   /**
@@ -144,6 +144,27 @@ export interface FlipbookOptions {
   /** Accessible names of the built-in buttons. Default 'Previous page' and 'Next page' */
   navLabels?: { next?: string; prev?: string };
   /**
+   * A slider under the book: shows how far in the reader is, and takes them anywhere. Press or drag
+   * along it and the book turns with it, the pages it is at named beside it (spreadLabel). The book
+   * gets a little less height. Plain zero-specificity CSS: `[data-bookturn-slider]`, with
+   * `--bookturn-slider-color` and `--bookturn-slider-track`. Default false
+   */
+  slider?: boolean;
+  /** Accessible name of the slider. Default 'Page' */
+  sliderLabel?: string;
+  /**
+   * What the slider's thumb shows instead of its dot, centred where the dot would be. A string is
+   * HTML (trusted markup only); a Node is moved into the slider, not copied (a fragment is copied),
+   * and taken out again when replaced or on destroy. To look at only: all of the slider is dragged
+   */
+  sliderThumb?: Node | string;
+  /**
+   * What shows beside the thumb while it is dragged, for the spread it is at: a chapter's name, a
+   * picture of the page. A string is HTML (trusted markup only); null shows spreadLabel's text.
+   * Called once per spread come to. Screen readers get spreadLabel either way
+   */
+  sliderTip?: (spread: Spread, total: number) => Node | null | string | undefined;
+  /**
    * Accessible names (and tooltips) of the bookmark controls, given the page's label (pageLabel):
    * `add`, the tab to come at the fore-edge (default 'Add a bookmark: Page 3'), and `rename`, the
    * field that names a tab (default 'Name the bookmark: Page 3')
@@ -152,7 +173,8 @@ export interface FlipbookOptions {
   /** Image sources, or the number of pages when they are drawn by `renderPage` */
   pages: number | PageSource[];
   /**
-   * What screen readers announce once the book shows other pages (turned, jumped or a new layout).
+   * What screen readers announce once the book shows other pages (turned, jumped or a new layout),
+   * and what the slider shows while it is dragged.
    * Default `Page 2–3 of 12`
    */
   spreadLabel?: (spread: Spread, total: number) => string;
@@ -233,6 +255,8 @@ type Defaulted =
   | 'paper'
   | 'pinch'
   | 'priority'
+  | 'slider'
+  | 'sliderLabel'
   | 'spreadLabel'
   | 'swipe'
   | 'tearable'
@@ -304,6 +328,8 @@ const DEFAULTS: { [K in Defaulted]-?: NonNullable<FlipbookOptions[K]> } = {
   paper: 'newspaper',
   pinch: true,
   priority: false,
+  slider: false,
+  sliderLabel: 'Page',
   swipe: true,
   tearable: false,
   wheel: true,
@@ -383,6 +409,44 @@ const NAV_CSS = `
 :where([data-bookturn-nav]:hover:not(:disabled)) { background: var(--bookturn-nav-background, rgba(24, 24, 24, 0.75)); }
 :where([data-bookturn-nav]:disabled) { opacity: 0.3; cursor: default; }
 :where([data-bookturn-nav][data-zoomed]) { opacity: 0; pointer-events: none; }
+`;
+/** Height of the strip the slider takes under the book, in px: all of it can be pressed */
+export const SLIDER_ROOM = 44;
+/** The slider's look: zero specificity, so the page's own CSS wins */
+const SLIDER_CSS = `
+:where([data-bookturn-slider]) {
+  position: absolute; bottom: 0; left: 50%; z-index: 91;
+  height: ${SLIDER_ROOM}px;
+  transform: translateX(-50%);
+  color: var(--bookturn-slider-color, currentColor);
+  cursor: pointer; touch-action: pan-y;
+  user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+:where([data-bookturn-slider]:focus-visible) { outline: 2px solid currentColor; outline-offset: -4px; border-radius: 6px; }
+:where([data-bookturn-slider-track], [data-bookturn-slider-fill]) {
+  position: absolute; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px;
+}
+:where([data-bookturn-slider-track]) { left: 0; right: 0; background: var(--bookturn-slider-track, currentColor); opacity: 0.25; }
+:where([data-bookturn-slider-fill]) { background: currentColor; }
+:where([data-bookturn-slider-thumb]) {
+  position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+  border-radius: 50%; background: currentColor;
+}
+:where([data-bookturn-slider-thumb][data-custom]) {
+  display: flex; width: auto; height: auto; margin: 0; border-radius: 0; background: none;
+  transform: translate(-50%, -50%); pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where([data-bookturn-slider]:not([data-sliding]) > :is([data-bookturn-slider-fill], [data-bookturn-slider-thumb])) {
+    transition: left 0.2s ease-out, width 0.2s ease-out;
+  }
+}
+:where([data-bookturn-slider-tip]) {
+  position: absolute; bottom: 100%; margin-bottom: -4px; padding: 5px 8px; border-radius: 4px;
+  transform: translateX(-50%);
+  background: rgba(20, 18, 16, 0.88); color: #fff;
+  font: 500 12px/1.2 system-ui, sans-serif; white-space: nowrap; pointer-events: none;
+}
 `;
 /** The built-in buttons' chevrons, drawn as for a left-to-right book */
 const NAV_CHEVRONS = {
@@ -539,7 +603,7 @@ interface ShadeView {
  * Create a flipbook inside `container`. The book fills the container, so give it a size. The
  * container is also what goes fullscreen by default, so controls placed in it come along.
  *
- * Draws no buttons unless `navButtons`: drive it with the returned methods and follow `state`
+ * Draws no controls unless `navButtons` or `slider`: drive it with the returned methods and follow `state`
  * through the callbacks.
  */
 export function createFlipbook(container: HTMLElement, initial: FlipbookOptions): Flipbook {
@@ -663,10 +727,12 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
     const rect = surface.getBoundingClientRect();
     return rect.left + rect.right - x;
   }
+  const sliderRoom = () => (get('slider') ? SLIDER_ROOM : 0);
   const isDouble = () => {
     const mode = get('mode');
-    // Before measuring, auto counts as double
-    return mode === 'auto' ? !view.width || view.width >= view.height : mode === 'double';
+    // Before measuring, auto counts as double. By the container's shape: the slider taking some of
+    // the height does not make a portrait one landscape
+    return mode === 'auto' ? !view.width || view.width >= view.height + sliderRoom() : mode === 'double';
   };
   const animated = () => canClip && get('duration') > 0 && !reducedMotion;
   let layout: Layout = createLayout({ cover: get('cover'), double: isDouble(), total: total() });
@@ -765,7 +831,10 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
     options.onPageChange?.(page);
     const after = layout.spreadOf(page);
     if (after[0] !== before[0] || after[1] !== before[1]) spreadChanged(after);
-    if (after[0] !== before[0]) engine.turnTo(after[0]);
+    if (after[0] !== before[0]) {
+      if (sliding) engine.riffleTo(after[0]);
+      else engine.turnTo(after[0]);
+    }
     notify();
   }
 
@@ -1155,29 +1224,13 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
   /**
    * The edges of the pages stacked on either side of the open spread (see pageEdges): `before`
    * left of the book, `after` right of it (mirrored with the book when it reads right to left).
-   * Each is as thick as the sheets on its side, and doubles as a way to get there.
+   * Each is as thick as the sheets on its side. Only to look at: the pointer goes through to the
+   * surface, so a swipe that starts on one (they lie right against the page) turns a page.
    */
   const edges = {
     after: createEdge('after'),
     before: createEdge('before'),
   };
-  /** The page that the pointer is over on a stack, shown beside it */
-  const edgeTip = div({
-    background: 'rgba(20, 18, 16, 0.88)',
-    borderRadius: '4px',
-    color: '#fff',
-    display: 'none',
-    font: '500 12px/1.2 system-ui, sans-serif',
-    padding: '4px 7px',
-    pointerEvents: 'none',
-    position: 'absolute',
-    transform: 'translate(-50%, -130%)',
-    whiteSpace: 'nowrap',
-    zIndex: '90',
-  });
-  edgeTip.setAttribute('aria-hidden', 'true');
-  edgeTip.dataset.bookturnEdgeTip = '';
-  root.append(edgeTip);
 
   /**
    * First and last page a stack holds, nearest the open spread first; null when it holds none.
@@ -1207,47 +1260,12 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
     return start > 1 ? [start - 1, 1] : null;
   }
 
-  /** The page at a point along a stack: from the nearest at the top to the farthest at the bottom */
-  function edgePageAt(side: 'after' | 'before', clientY: number) {
-    const range = edgeRange(side);
-    if (!range) return null;
-    const rect = edges[side].getBoundingClientRect();
-    const along = clamp((clientY - rect.top) / Math.max(rect.height, 1), 0, 1);
-    return Math.round(range[0] + (range[1] - range[0]) * along);
-  }
-
-  function showEdgeTip(side: 'after' | 'before', event: PointerEvent) {
-    const target = edgePageAt(side, event.clientY);
-    if (target === null) return hideEdgeTip();
-    const box = root.getBoundingClientRect();
-    edgeTip.textContent = get('pageLabel')(target);
-    edgeTip.style.display = '';
-    // Above the pointer, kept inside the book's box
-    const half = edgeTip.offsetWidth / 2 + 4;
-    const x = clamp(event.clientX - box.left, half, Math.max(half, box.width - half));
-    setStyle(edgeTip, { left: `${x}px`, top: `${event.clientY - box.top}px` });
-  }
-
-  function hideEdgeTip() {
-    edgeTip.style.display = 'none';
-  }
-
-  /** The pointer scrubbing along a stack, if any */
-  let scrub: null | { pointer: number; side: 'after' | 'before' } = null;
-
-  /** End a scrub without going anywhere (cancelled, capture lost, the window lost focus, a pinch) */
-  function stopScrub() {
-    scrub = null;
-    hideEdgeTip();
-  }
-
   function createEdge(side: 'after' | 'before') {
     const el = div({
-      cursor: 'pointer',
       display: 'none',
+      pointerEvents: 'none',
       position: 'absolute',
       top: '0',
-      touchAction: 'none',
       zIndex: '1',
     });
     el.dataset.bookturnEdge = side;
@@ -1255,42 +1273,12 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
     // Anchored to the book's side, so only the outer edge moves as the stack grows or shrinks
     if (side === 'after') el.style.left = '100%';
     else el.style.right = '100%';
-    el.addEventListener('pointerdown', (event) => {
-      // A second finger is a pinch, not a scrub
-      if (event.button > 0 || !event.isPrimary) return;
-      // Not a page drag
-      event.stopPropagation();
-      scrub = { pointer: event.pointerId, side };
-      el.setPointerCapture?.(event.pointerId);
-      showEdgeTip(side, event);
-    });
-    el.addEventListener('pointermove', (event) => {
-      const mine = scrub?.pointer === event.pointerId;
-      if (mine || (!scrub && event.pointerType === 'mouse')) showEdgeTip(side, event);
-      if (mine) event.stopPropagation();
-    });
-    el.addEventListener('pointerup', (event) => {
-      if (scrub?.pointer !== event.pointerId) return;
-      event.stopPropagation();
-      const target = pinching ? null : edgePageAt(side, event.clientY);
-      stopScrub();
-      if (target !== null) setPage(target);
-    });
-    el.addEventListener('pointercancel', stopScrub);
-    // Capture lost mid-scrub (the stack was hidden by a turn, say): the pointerup may never come
-    el.addEventListener('lostpointercapture', () => {
-      if (scrub?.side === side) stopScrub();
-    });
-    el.addEventListener('pointerleave', () => {
-      if (!scrub) hideEdgeTip();
-    });
-    el.addEventListener('dblclick', (event) => event.stopPropagation());
     sheet.append(el);
     return el;
   }
 
-  /** What the stacks were last drawn for: a change in page width means a resize or zoom, not a turn */
-  let edgesDrawn: { after: string; before: string; width: number } = { after: '', before: '', width: 0 };
+  /** Page width the stacks were last drawn for: a change means a resize or zoom, not a turn */
+  let edgesDrawnAt = 0;
   /** How thick each stack is drawn, in px (tabs stand out past it) */
   const edgeWidth = { after: 0, before: 0 };
 
@@ -1298,16 +1286,11 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
     const shown = get('pageEdges');
     // Thickness changes with a turn are eased; with a resize or zoom (or reduced motion) the stack
     // keeps up with the pages at once
-    const ease = !reducedMotion && size.width === edgesDrawn.width;
-    const drawn = { after: '', before: '', width: size.width };
+    const ease = !reducedMotion && size.width === edgesDrawnAt;
     for (const side of ['before', 'after'] as const) {
       const el = edges[side];
       const range = shown ? edgeRange(side) : null;
-      drawn[side] = range ? range.join('-') : '';
-      // The pages under a tip changed (a turn, a key, goTo): what it says is out of date
-      if (drawn[side] !== edgesDrawn[side] && scrub?.side !== side) hideEdgeTip();
       if (!range) {
-        if (scrub?.side === side) stopScrub();
         setStyle(el, { display: 'none', width: '0px' });
         edgeWidth[side] = 0;
         continue;
@@ -1335,7 +1318,7 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
         width: `${thickness}px`,
       });
     }
-    edgesDrawn = drawn;
+    edgesDrawnAt = size.width;
   }
 
   // ── Bookmarks ────────────────────────────────────────────────
@@ -1750,7 +1733,7 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
      */
     const boxOf = (side: 'left' | 'right', lane: number, onPage: boolean) => {
       const key = side === 'left' ? 'before' : 'after';
-      const stack = edgesDrawn[key] ? edgeWidth[key] : 0;
+      const stack = edgeWidth[key];
       const inner = stack + (onPage ? overlap : 0);
       const span = inner + reach;
       return {
@@ -1854,7 +1837,7 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
         });
         setStyle(flap, {
           clipPath: '',
-          display: upright ? 'none' : '',
+          display: upright ? 'none' : 'flex',
           left: `${lands.x}px`,
           top: `${lands.y}px`,
           transform: `perspective(${perspective}px) rotateY(${-toward * (Math.PI - angle)}rad)`,
@@ -1886,7 +1869,7 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
       const l22 = 1 - 2 * n.y * n.y;
       setStyle(flap, {
         clipPath: clipOf(over, lands),
-        display: over.length < 3 ? 'none' : '',
+        display: over.length < 3 ? 'none' : 'flex',
         left: '0px',
         top: '0px',
         transform:
@@ -2069,8 +2052,13 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
     button.shown = wanted;
     // A node shown before is taken out, so it is the owner's to use again
     if (wanted === null) button.icon.innerHTML = chevron(NAV_CHEVRONS[direction]);
-    else if (typeof wanted === 'string') button.icon.innerHTML = wanted;
-    else button.icon.replaceChildren(wanted.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? wanted.cloneNode(true) : wanted);
+    else showContent(button.icon, wanted);
+  }
+
+  /** Content given as an option: HTML, or a node, which is moved in (a fragment is copied) */
+  function showContent(el: HTMLElement, content: Node | string) {
+    if (typeof content === 'string') el.innerHTML = content;
+    else el.replaceChildren(content.nodeType === Node.DOCUMENT_FRAGMENT_NODE ? content.cloneNode(true) : content);
   }
 
   function removeNav() {
@@ -2111,12 +2099,205 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
     }
   }
 
+  // ── Slider ───────────────────────────────────────────────────
+
+  /** The slider under the book (see `slider`), made when first wanted */
+  let slider: null | Record<'el' | 'fill' | 'thumb' | 'tip', HTMLElement> = null;
+  /** What the thumb holds: the sliderThumb given, or null for the dot */
+  let thumbShown: Node | null | string = null;
+  /** What the tip was last drawn for (the spread and its text), so sliderTip is asked once per spread */
+  let tipShown: null | { at: string; by: FlipbookOptions['sliderTip'] } = null;
+  /** The tip's content can change size by itself (an image loads): keep it centred */
+  const tipObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => scheduleRender()) : null;
+  /**
+   * The pointer dragging it, how far along it is (0 to 1, the way the book reads), the spread that
+   * comes to and the page the drag began on. The thumb stays under the pointer all the way and goes
+   * to its spread's place once let go. The book follows once it is `live`: a finger may only be
+   * about to scroll the page, so it has to move along first
+   */
+  let sliding: null | { from: number; index: number; live: boolean; pointer: number; share: number; x: number } = null;
+
+  // Its steps are the spreads, counted from 0
+  function spreadIndex(number: number) {
+    const start = layout.spreadOf(number)[0];
+    if (!layout.double) return start - 1;
+    return layout.cover ? Math.floor(start / 2) : (start - 1) / 2;
+  }
+  function spreadAt(index: number) {
+    if (!layout.double) return index + 1;
+    return layout.cover ? Math.max(index * 2, 1) : index * 2 + 1;
+  }
+
+  function createSlider() {
+    const el = div();
+    el.dataset.bookturnSlider = '';
+    el.tabIndex = 0;
+    el.setAttribute('role', 'slider');
+    const part = (name: string) => {
+      const child = div();
+      child.setAttribute(`data-bookturn-slider-${name}`, '');
+      el.append(child);
+      return child;
+    };
+    part('track');
+    const parts = { el, fill: part('fill'), thumb: part('thumb'), tip: part('tip') };
+
+    const shareUnder = (event: PointerEvent) => {
+      const rect = el.getBoundingClientRect();
+      const along = clamp((event.clientX - rect.left) / Math.max(rect.width, 1), 0, 1);
+      return rtl() ? 1 - along : along;
+    };
+    /** Take the book to where the pointer is */
+    const slide = (event: PointerEvent) => {
+      const share = shareUnder(event);
+      const index = Math.round(share * spreadIndex(total()));
+      Object.assign(sliding!, { index, share });
+      // Not when it is one of the pages already open
+      if (sliding!.live && spreadIndex(page) !== index) setPage(spreadAt(index));
+      scheduleRender();
+    };
+    const mine = (event: PointerEvent) => sliding?.pointer === event.pointerId;
+    el.addEventListener('pointerdown', (event) => {
+      if (event.button > 0 || !event.isPrimary) return;
+      sliding = { from: page, index: 0, live: event.pointerType !== 'touch', pointer: event.pointerId, share: 0, x: event.clientX };
+      el.setPointerCapture?.(event.pointerId);
+      slide(event);
+    });
+    el.addEventListener('pointermove', (event) => {
+      if (!mine(event)) return;
+      // The button was let go without a pointerup reaching us (a context menu took it)
+      if (event.pointerType === 'mouse' && !(event.buttons & 1)) return stopSliding();
+      sliding!.live ||= Math.abs(event.clientX - sliding!.x) > 4;
+      slide(event);
+    });
+    el.addEventListener('pointerup', (event) => {
+      if (!mine(event)) return;
+      sliding!.live = true;
+      slide(event);
+      stopSliding();
+    });
+    // The page scrolled instead (touch): back to where the drag began
+    el.addEventListener('pointercancel', (event) => {
+      if (!mine(event)) return;
+      setPage(sliding!.from);
+      stopSliding();
+    });
+    // The pointer was lost: stay here. Another finger on the slider comes and goes unheeded
+    el.addEventListener('lostpointercapture', (event) => {
+      if (mine(event)) stopSliding();
+    });
+    el.addEventListener('keydown', (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const last = spreadIndex(total());
+      const at = spreadIndex(page);
+      const on = rtl() ? -1 : 1;
+      const leap = Math.max(1, Math.round(last / 10));
+      const to = {
+        ArrowDown: at - 1,
+        ArrowLeft: at - on,
+        ArrowRight: at + on,
+        ArrowUp: at + 1,
+        End: last,
+        Home: 0,
+        PageDown: at - leap,
+        PageUp: at + leap,
+      }[event.key];
+      if (to === undefined) return;
+      event.preventDefault();
+      const index = clamp(to, 0, last);
+      if (index !== at) setPage(spreadAt(index));
+    });
+    root.append(el);
+    tipObserver?.observe(parts.tip);
+    return parts;
+  }
+
+  /** Put sliderThumb (or the dot) in the thumb, if it doesn't hold it already */
+  function showThumb() {
+    const wanted = options.sliderThumb ?? null;
+    if (!slider || thumbShown === wanted) return;
+    thumbShown = wanted;
+    slider.thumb.toggleAttribute('data-custom', wanted !== null);
+    if (wanted === null) slider.thumb.replaceChildren();
+    else showContent(slider.thumb, wanted);
+  }
+
+  function removeSlider() {
+    sliding = null;
+    if (!slider) return;
+    tipObserver?.disconnect();
+    // Custom content goes back to its owner, out of the detached slider
+    slider.thumb.replaceChildren();
+    slider.tip.replaceChildren();
+    slider.el.remove();
+    slider = null;
+    thumbShown = null;
+    tipShown = null;
+  }
+
+  function stopSliding() {
+    if (!sliding) return;
+    sliding = null;
+    scheduleRender();
+  }
+
+  /** Make room for the slider under the book, or give it back */
+  function placeSlider() {
+    surface.style.bottom = `${sliderRoom()}px`;
+    // Its content changes at once, as the buttons' does (see setOptions)
+    if (get('slider')) showThumb();
+    else removeSlider();
+  }
+
+  function updateSlider(size: Size) {
+    if (!get('slider')) return;
+    addStyle(root, 'slider', SLIDER_CSS);
+    slider ??= createSlider();
+    showThumb();
+    const { el, fill, thumb, tip } = slider;
+    const last = spreadIndex(total());
+    // As wide as the open book at actual size
+    const open = (size.width * (layout.double ? 2 : 1)) / zoom;
+    const width = Math.min(Math.max(Math.round(open), 160), view.width - 32);
+    // Nowhere to go in a book of one spread
+    setStyle(el, { display: last > 0 ? '' : 'none', width: `${width}px` });
+    if (last <= 0) return;
+    const index = Math.min(sliding?.index ?? spreadIndex(page), last);
+    const text = get('spreadLabel')(layout.spreadOf(spreadAt(index)), total());
+    el.setAttribute('aria-label', get('sliderLabel'));
+    el.setAttribute('aria-valuemin', '1');
+    el.setAttribute('aria-valuemax', String(last + 1));
+    el.setAttribute('aria-valuenow', String(index + 1));
+    el.setAttribute('aria-valuetext', text);
+    const share = sliding?.share ?? index / last;
+    const along = rtl() ? 1 - share : share;
+    const x = along * width;
+    el.toggleAttribute('data-sliding', !!sliding);
+    // In percent: the glide to a new place (SLIDER_CSS) then leaves a resize alone
+    setStyle(fill, { left: rtl() ? `${along * 100}%` : '0%', width: `${share * 100}%` });
+    setStyle(thumb, { left: `${along * 100}%` });
+    setStyle(tip, { display: sliding ? '' : 'none' });
+    if (!sliding) return;
+    const by = options.sliderTip;
+    const spread = layout.spreadOf(spreadAt(index));
+    // Not by the text alone: two spreads can have the same (a chapter's name)
+    const at = `${spread.join()}/${total()}/${text}`;
+    if (tipShown?.at !== at || tipShown.by !== by) {
+      tipShown = { at, by };
+      showContent(tip, by?.(spread, total()) ?? document.createTextNode(text));
+    }
+    // Kept inside the book's box at either end
+    const half = tip.offsetWidth / 2;
+    const beside = (view.width - width) / 2;
+    setStyle(tip, { left: `${clamp(x, half - beside, Math.max(half - beside, width + beside - half))}px` });
+  }
+
   function render() {
     queued = false;
     if (destroyed) return;
-    // A page change reaches the URL once the book has settled: one entry for a whole riffle, and
-    // none for a turn the reader takes back
-    if (urlPending && !engine.busy) {
+    // A page change reaches the URL once the book has settled: one entry for a whole riffle or a drag
+    // of the slider, and none for a turn the reader takes back
+    if (urlPending && !engine.busy && !sliding) {
       const kind = urlPending;
       urlPending = null;
       writeUrl(kind);
@@ -2158,6 +2339,7 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
     updateEdges(size);
     updateBookmarks(size, zoomed, scene.turning);
     updateNav(zoomed);
+    updateSlider(size);
 
     // Pages: each keeps its element for as long as it is in the scene
     const seen = new Set<string>();
@@ -2295,7 +2477,8 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
   on(
     'touchstart',
     (event) => {
-      if (!get('pinch') || event.touches.length !== 2) return;
+      // One of the two may be dragging the slider: that is no pinch
+      if (!get('pinch') || event.touches.length !== 2 || sliding) return;
       event.preventDefault();
       // Second finger down: cancel one-finger panning, swiping and double-tap detection, and put
       // back a half-dragged sheet
@@ -2303,8 +2486,6 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
       panning = null;
       pageDragging = false;
       lastTap = null;
-      // A finger on a page stack was the start of the pinch, not a scrub
-      stopScrub();
       const { distance, middle } = measureTouches(event.touches);
       pinching = { cx: (middle.x - pan.x) / zoom, cy: (middle.y - pan.y) / zoom, distance, zoom };
     },
@@ -2461,6 +2642,10 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
   on('pointerup', onPointerUp);
   on('pointercancel', onPointerUp);
   on('lostpointercapture', (event) => {
+    // Only the surface's own capture. On touch the element pressed holds the pointer implicitly,
+    // and loses it to the surface when the drag takes it: that loss bubbles up here and is no
+    // cancel (it used to put the sheet back, so on a phone only the corners turned pages)
+    if (event.target !== surface) return;
     if (pageDragging && event.pointerId === captured) onPointerUp(event);
   });
   // The window lost focus mid-drag (Cmd+Tab, a dialog): the release won't reach us. Put down
@@ -2468,7 +2653,7 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
   window.addEventListener(
     'blur',
     () => {
-      if (scrub) stopScrub();
+      stopSliding();
       if (!engine.draggingCorner && !pageDragging) return;
       pageDragging = false;
       panning = null;
@@ -2568,7 +2753,7 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
   function autoTurn() {
     autoTimer = 0;
     // Never fight the reader: wait while a sheet moves or is held, or the book is zoomed in
-    if (engine.busy || engine.draggingCorner || pageDragging || panning || pinching || scrub || zoom > 1) {
+    if (engine.busy || engine.draggingCorner || pageDragging || panning || pinching || sliding || zoom > 1) {
       scheduleTurn(300);
       return;
     }
@@ -2690,6 +2875,7 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
   zoom = clamp(options.zoom ?? 1, 1, Math.max(get('maxZoom'), 1));
   reducedMotion = !!motionQuery?.matches;
   engine.configure({ animated: animated() });
+  placeSlider();
   view = { height: Math.floor(surface.clientHeight), width: Math.floor(surface.clientWidth) };
   layout = createLayout({ cover: get('cover'), double: isDouble(), total: total() });
   engine.configure({ layout, size: pageSize() });
@@ -2724,6 +2910,7 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
       listening.abort();
       resetLayers();
       removeNav();
+      removeSlider();
       root.remove();
     },
     element: root,
@@ -2750,7 +2937,10 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
         ('renderPage' in changes && changes.renderPage !== options.renderPage);
       const wasRtl = rtl();
       Object.assign(options, changes);
-      if (pagesChanged) resetLayers();
+      if (pagesChanged) {
+        resetLayers();
+        tipShown = null;
+      }
       // The buttons and their content change at once, not on the next frame: a node taken out of
       // a button is its owner's again as soon as setOptions returns
       if (!get('navButtons')) removeNav();
@@ -2785,6 +2975,9 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
         pageDragging = false;
         engine.cancelInteraction();
       }
+      // The slider takes some of the height: measured now, not when the resize observer gets to it
+      placeSlider();
+      view = { height: Math.floor(surface.clientHeight), width: Math.floor(surface.clientWidth) };
       // Layout first: turning with the old layout would animate a turn nobody asked for
       refresh();
       if (page > Math.max(total(), 1)) {

@@ -1,5 +1,5 @@
 import type { Flipbook, FlipbookOptions } from '../../../src/dom';
-import { t, type Text } from '../i18n';
+import { pageLocale, t, type Text } from '../i18n';
 
 /**
  * The feature grid. v1 is still moving: add, reorder or rewrite entries here and the page follows.
@@ -25,6 +25,13 @@ function turnOn(book: Flipbook, paper: 'bible' | 'cardstock' | 'magazine') {
   if (book.state.canNext) book.next();
   else book.goTo(2);
 }
+
+/** The slider demo's tip: the chapter (six pages each) over the page numbers */
+const chapterTip = {
+  en: (chapter: number, pages: string) => `Chapter ${chapter} · p. ${pages}`,
+  'zh-hant': (chapter: number, pages: string) => `第 ${chapter} 章 · 第 ${pages} 頁`,
+  'zh-hans': (chapter: number, pages: string) => `第 ${chapter} 章 · 第 ${pages} 页`,
+};
 
 export interface FeatureAction {
   label: Text;
@@ -71,9 +78,9 @@ export const features: Feature[] = [
     id: 'riffle',
     title: t('Flick through', '一口氣連翻', '一口气连翻'),
     body: t(
-      'Jumping ahead turns every sheet in between, one after another, like thumbing through a book.',
-      '往後跳好幾頁時，中間每一張紙都會翻過去，一張接一張，像用拇指撥過整本書。',
-      '往后跳好几页时，中间每一张纸都会翻过去，一张接一张，就像用拇指拨过整本书。',
+      'Jump ahead and the sheets in between turn one after another, like thumbing through a book. However long the jump, it takes about two seconds.',
+      '往後跳好幾頁時，中間的紙會一張接一張翻過去，像用拇指撥過整本書。跳得再遠，也只要兩秒左右。',
+      '往后跳好几页时，中间的纸会一张接一张翻过去，就像用拇指拨过整本书。跳得再远，也只要两秒左右。',
     ),
     demo: {
       print: 'numerals',
@@ -135,6 +142,33 @@ export const features: Feature[] = [
     },
   },
   {
+    id: 'slider',
+    title: t('Drag to any page', '拖到哪，翻到哪', '拖到哪，翻到哪'),
+    body: t(
+      'A slider under the book shows how far in readers are, and the pages turn as they drag it. Put a chapter name or a picture of the page beside the thumb, and swap the thumb for an icon of your own.',
+      '書下方的滑桿會顯示讀到哪裡，一邊拖，書頁就一邊跟著翻。拖曳時可以顯示章節名稱或該頁縮圖，圓點也能換成你的圖示。',
+      '书下方的滑块会显示读到哪里，一边拖，书页就一边跟着翻。拖动时可以显示章节名称或该页缩略图，圆点也能换成你的图标。',
+    ),
+    hint: t(
+      'Drag the slider back and forth. There is a thumbnail strip too, in the playground below',
+      '來回拖拖看。另外也有縮圖列，在下方試用區',
+      '来回拖拖看。另外也有缩略图栏，在下方试用区',
+    ),
+    wide: true,
+    demo: {
+      print: 'photo',
+      pages: 24,
+      options: {
+        slider: true,
+        sliderTip: ([start, end]) =>
+          document.createTextNode(
+            chapterTip[pageLocale()](Math.ceil(start / 6), start === end ? `${start}` : `${start}–${end}`),
+          ),
+      },
+      play: (book) => book.goTo(book.state.page > 16 ? 2 : book.state.page + 8),
+    },
+  },
+  {
     id: 'marks',
     title: t('Sticky tabs', '索引貼', '索引贴'),
     body: t(
@@ -142,7 +176,7 @@ export const features: Feature[] = [
       '索引貼從書頁邊緣探出來，標出重要的那幾頁。讀者可以自己貼、自己撕，每次變動你都拿得到，方便存起來。',
       '索引贴从书页边缘探出来，标出重要的那几页。读者可以自己贴、自己撕，每次变化你都能拿到，方便保存。',
     ),
-    hint: t('Point at the edge beside a page', '把滑鼠移到書頁外側的邊緣', '把鼠标移到书页外侧的边缘'),
+    hint: t('Point at (or tap) the edge beside a page', '滑鼠移到書頁外側的邊緣，手機則點一下', '鼠标移到书页外侧的边缘，手机则点一下'),
     double: true,
     demo: {
       options: {
@@ -156,11 +190,11 @@ export const features: Feature[] = [
     id: 'edges',
     title: t('See how far in you are', '一看就知道讀到哪', '一眼看出读到哪'),
     body: t(
-      'The page edges on the left get thicker as readers go. Hover to see which page is where, and click to jump there.',
-      '越往後讀，左邊的書頁邊緣就疊得越厚。滑過去會顯示每個位置是第幾頁，點一下就跳過去。',
-      '越往后读，左边的书页边缘就叠得越厚。鼠标划过会显示每个位置是第几页，点一下就跳过去。',
+      'The page edges on the left get thicker as readers go, and those on the right thinner, as on a real book.',
+      '越往後讀，左邊的書頁邊緣就疊得越厚，右邊則越來越薄，跟真的書一樣。',
+      '越往后读，左边的书页边缘就叠得越厚，右边则越来越薄，跟真的书一样。',
     ),
-    hint: t('Hover the page edges on the right', '把滑鼠移到右邊的書頁邊緣', '把鼠标移到右边的书页边缘'),
+    hint: t('Turn the pages and watch both sides', '翻幾頁，看看兩邊的厚度', '翻几页，看看两边的厚度'),
     double: true,
     demo: {
       options: { pageEdges: true },
@@ -187,7 +221,7 @@ export const features: Feature[] = [
       '兩指縮放、Ctrl + 滾輪或點兩下都能放大。頁面會依新尺寸重新繪製，小字也清清楚楚。也能全螢幕；iPhone 的瀏覽器不支援網頁全螢幕，書會改成填滿整個畫面。',
       '双指缩放、Ctrl + 滚轮或双击都能放大。页面会按新尺寸重新绘制，小字也清清楚楚。也能全屏；iPhone 的浏览器不支持网页全屏，书会改为铺满整个屏幕。',
     ),
-    hint: t('Double-click a page', '在頁面上點兩下', '双击页面'),
+    hint: t('Double-click or double-tap a page', '在頁面上點兩下', '双击页面'),
     double: true,
     demo: {
       print: 'newspaper',
@@ -226,9 +260,24 @@ export const extras: { title: Text; body: Text; draft?: boolean }[] = [
     '只引入用到的部分，其餘的打包工具會自動略過。',
     '只引入用到的部分，其余会被 tree-shaking 掉。',
   ) },
-  { title: t('Your own controls', '按鈕自己做', '按钮自己做'), body: t(
-    'Turning, zoom and fullscreen are plain methods and state, so the controls can match the rest of your site.',
-    '翻頁、縮放、全螢幕都是現成的方法和狀態，控制介面可以做得跟你的網站一致。',
-    '翻页、缩放、全屏都是现成的方法和状态，控制界面可以做得和你的网站一致。',
+  { title: t('Your own controls', '控制項隨你改', '控件随你改'), body: t(
+    'Use the built-in buttons and slider with your own icons and colours, or build everything from plain methods and state.',
+    '內建的按鈕和滑桿可以換上你的圖示和顏色；想全部自己做，也有現成的方法和狀態可用。',
+    '内置的按钮和滑块可以换上你的图标和颜色；想全部自己做，也有现成的方法和状态可用。',
+  ) },
+  { title: t('A link to every page', '每一頁都有網址', '每一页都有网址'), body: t(
+    'Keep the page in the URL: a shared link opens the book there, and the browser’s back button works.',
+    '可以把頁碼記在網址裡：分享連結就會直接翻到那一頁，瀏覽器的上一頁也能用。',
+    '可以把页码记在网址里：分享链接就会直接翻到那一页，浏览器的后退键也能用。',
+  ) },
+  { title: t('Turns by itself', '自動翻頁', '自动翻页'), body: t(
+    'Autoplay for shop windows and exhibitions, at your pace. It stops as soon as a reader turns a page.',
+    '適合櫥窗和展場，間隔時間自己訂。讀者一動手翻頁就停下來。',
+    '适合橱窗和展厅，间隔时间自己定。读者一动手翻页就停下来。',
+  ) },
+  { title: t('Thousands of pages', '幾千頁也沒問題', '几千页也没问题'), body: t(
+    'Only the pages showing and those next to them are loaded, so a long book costs what a short one does.',
+    '只載入眼前和前後相鄰的頁面，書再厚也跟薄的一樣輕快。',
+    '只加载眼前和前后相邻的页面，书再厚也和薄的一样轻快。',
   ) },
 ];

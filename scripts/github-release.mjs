@@ -1,7 +1,7 @@
 // Gives every version that is live on npm a git tag and a GitHub release, with its notes from
 // CHANGELOG.md. A version is staged on npm first and goes live only once a maintainer approves
-// it, so the release waits for npm instead of following the merge. Run by the Release workflow
-// on every push to main, or by hand from the Actions tab right after an approval.
+// it, so the release waits for npm instead of following the merge. Run every hour by the GitHub
+// release workflow, and by the Release workflow on every push to main.
 // Needs the full history (to find the commit of each version) and GH_TOKEN.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';

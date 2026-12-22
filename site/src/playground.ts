@@ -1,6 +1,6 @@
 /**
- * The playground: options on the right, the book on the left, and under it the code for the
- * visitor's framework. Visitors can also put their own images or a PDF in the book; files never
+ * The playground: the book, the options under it, and then the code for the visitor's
+ * framework. Visitors can also put their own images or a PDF in the book; files never
  * leave the browser.
  */
 import { createThumbnails, type Thumbnails } from '../../src/dom';
@@ -39,11 +39,21 @@ export function setUpPlayground() {
     }
     return values;
   };
+  // Turning the book by hand, or reaching the end, stops autoplay: the switch goes off, and the
+  // option with it (once the turn under way has been set off), so switching it on again starts it
+  const autoplay = $<HTMLInputElement>('[name="autoplay"]', form);
+  const onPlayingChange = (playing: boolean) => {
+    if (playing || !autoplay?.checked) return;
+    autoplay.checked = false;
+    queueMicrotask(() => book.setOptions({ autoplay: false }));
+    writeCode();
+  };
   /** What the book itself takes: every value but those that turn on parts of their own */
   const bookOptions = (): Partial<FlipbookOptions> => {
     const values = read();
     for (const control of controls) if (control.type === 'toggle' && control.part) delete values[control.key];
-    return values as Partial<FlipbookOptions>;
+    // The stage goes fullscreen whole, so the button that leaves it comes along
+    return { ...(values as Partial<FlipbookOptions>), fullscreenTarget: stage, onPlayingChange };
   };
 
   // ── Code ──
@@ -65,8 +75,27 @@ export function setUpPlayground() {
     });
   }
 
+  const optionTabs = $('.control-tabs', form);
+  if (optionTabs) tablist(optionTabs, () => {});
+
   // ── Book ──
   let book: Flipbook = mountPlayground(container, bookOptions());
+
+  // ── What the book does by itself: the buttons under it follow ──
+  const zoomButton = $<HTMLButtonElement>('[data-zoom]', stage);
+  const fullscreenButton = $<HTMLButtonElement>('[data-fullscreen]', stage);
+  const write = (element: HTMLElement | null, text: string) => {
+    if (element && element.textContent !== text) element.textContent = text;
+  };
+  const follow = () => {
+    const { isFullscreen, zoom } = book.state;
+    write(zoomButton, runtime[zoom > 1 ? 'zoomOut' : 'zoomIn'][locale]);
+    write(fullscreenButton, runtime[isFullscreen ? 'exitFullscreen' : 'enterFullscreen'][locale]);
+    stage.classList.toggle('fullscreen', isFullscreen);
+  };
+  book.subscribe(follow);
+  zoomButton?.addEventListener('click', () => (book.state.zoom > 1 ? book.resetZoom() : book.zoomTo(2)));
+  fullscreenButton?.addEventListener('click', () => void book.toggleFullscreen());
 
   // ── Thumbnails: a strip under the book, linked to whichever book is in the stage ──
   const strip = $('.playground-thumbnails', stage);
@@ -114,6 +143,8 @@ export function setUpPlayground() {
     book.destroy();
     container.replaceChildren();
     book = mount();
+    book.subscribe(follow);
+    follow();
     updateThumbnails();
   };
   const release = () => {
@@ -130,6 +161,8 @@ export function setUpPlayground() {
     try {
       const next = pdf ? await renderPdf(pdf, say) : images.map((file) => URL.createObjectURL(file));
       const ratio = await aspectRatio(next[0]!);
+      // Dropped on the book in fullscreen: the new book starts out of it
+      if (book.state.isFullscreen) await book.exitFullscreen();
       release();
       urls = next;
       sampleInStage = false;

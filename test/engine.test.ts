@@ -77,6 +77,54 @@ describe('FlipEngine', () => {
     expect(events).toEqual(['start 10', 'end 10']);
   });
 
+  it('follows a target that moves on: sheets in the air carry on, and the book ends there', () => {
+    const { clock, engine, events } = setup(true, 60);
+    engine.riffleTo(4);
+    clock.tick(100);
+    const first = engine.riffle!.sheets[0];
+    engine.riffleTo(40);
+    // Not cut short, and never far behind
+    expect(engine.riffle!.sheets[0]).toBe(first);
+    expect(engine.riffle!.pending.length).toBeLessThanOrEqual(4);
+    clock.tick(1000);
+    expect(engine.shown).toBe(40);
+    expect(engine.busy).toBe(false);
+    expect(events).toEqual(['start 4', 'end 40']);
+  });
+
+  it('follows a target that turns back: the sheets land, then the book turns the other way', () => {
+    for (const double of [true, false]) {
+      const { clock, engine, events } = setup(double, 60);
+      engine.jump(20);
+      engine.riffleTo(30);
+      clock.tick(120);
+      engine.riffleTo(10);
+      let most = engine.shown;
+      let shown = engine.shown;
+      let turnedBack = false;
+      while (engine.busy) {
+        clock.tick(16);
+        if (engine.shown < shown) turnedBack = true;
+        // Once back, never on again
+        else if (turnedBack) expect(engine.shown).toBe(shown);
+        shown = engine.shown;
+        most = Math.max(most, shown);
+      }
+      expect(most).toBeGreaterThan(20);
+      expect(engine.shown).toBe(10);
+      expect(events).toEqual(['start 30', 'end 10']);
+    }
+  });
+
+  it('ends a followed riffle at its latest target when something else interrupts', () => {
+    const { clock, engine } = setup(true, 60);
+    engine.riffleTo(20);
+    clock.tick(100);
+    engine.riffleTo(2);
+    engine.settle();
+    expect(engine.shown).toBe(2);
+  });
+
   it('riffles a long jump in a bounded number of sheets and time', () => {
     for (const double of [true, false]) {
       const { clock, engine, events } = setup(double, 3000);
@@ -185,6 +233,42 @@ describe('FlipEngine', () => {
     engine.movePage({ mouse: false, x: 190, y: 70 });
     expect(engine.busy).toBe(false);
     expect(engine.releasePage({ mouse: false, x: 190, y: 70 })).toBeNull();
+  });
+
+  it('single-page mode turns either way from a drag anywhere on the page', () => {
+    const drag = (from: number, to: number) => {
+      const { clock, engine } = setup(false);
+      engine.jump(4);
+      // The one page on show lies from x 100 to 200
+      engine.pressPage({ mouse: false, x: from, y: 70 }, 200 - from);
+      for (let step = 1; step <= 8; step += 1) {
+        clock.tick(20);
+        engine.movePage({ mouse: false, x: from + ((to - from) * step) / 8, y: 70 });
+      }
+      const target = engine.releasePage({ mouse: false, x: to, y: 70 });
+      clock.tick(1500);
+      return { shown: engine.shown, target };
+    };
+    // Forward from the half by the spine, back from the half by the fore-edge
+    expect(drag(120, 20)).toEqual({ shown: 5, target: 5 });
+    expect(drag(180, 280)).toEqual({ shown: 3, target: 3 });
+  });
+
+  it('single-page mode: pulling back past the start takes the turn back, either way', () => {
+    for (const way of [-1, 1]) {
+      const { clock, engine, events } = setup(false);
+      engine.jump(4);
+      engine.pressPage({ mouse: false, x: 150, y: 70 }, 50);
+      for (const dx of [20, 50, 80, 50, 20, 0, -20, -50, -80]) {
+        clock.tick(40);
+        engine.movePage({ mouse: false, x: 150 + dx * way, y: 70 });
+      }
+      clock.tick(200);
+      expect(engine.releasePage({ mouse: false, x: 150 - 80 * way, y: 70 })).toBeNull();
+      clock.tick(1500);
+      expect(engine.shown).toBe(4);
+      expect(events).toEqual([]);
+    }
   });
 
   it('does not offer corners past either end', () => {

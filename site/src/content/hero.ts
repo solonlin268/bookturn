@@ -38,18 +38,18 @@ export const heroPages: HeroPage[] = [
     kind: 'text',
     title: t('Check the edges', '看書頁邊緣', '看书页边缘'),
     body: t(
-      'The edges on the left get thicker as you read. Drag along them to jump to any page.',
-      '讀得越多，左邊的書頁邊緣就疊得越厚。沿著邊緣拖曳，就能跳到任何一頁。',
-      '读得越多，左边的书页边缘就叠得越厚。沿着边缘拖动，就能跳到任意一页。',
+      'The edges on the left get thicker as you read. One look tells you how far in you are.',
+      '讀得越多，左邊的書頁邊緣就疊得越厚。看一眼就知道讀到哪裡。',
+      '读得越多，左边的书页边缘就叠得越厚。看一眼就知道读到哪里。',
     ),
   },
   {
     kind: 'text',
     title: t('Mark your place', '記下讀到哪', '记下读到哪'),
     body: t(
-      'This page has a tab. Point at the edge of the book to stick on your own.',
-      '這一頁貼了一張索引貼。把滑鼠移到書頁邊緣，就能貼上你自己的。',
-      '这一页贴了一张索引贴。把鼠标移到书页边缘，就能贴上你自己的。',
+      'This page has a tab. Point at the edge of the book, or tap it, to stick on your own.',
+      '這一頁貼了一張索引貼。滑鼠移到書頁邊緣，或用手指點一下，就能貼上你自己的。',
+      '这一页贴了一张索引贴。鼠标移到书页边缘，或用手指点一下，就能贴上你自己的。',
     ),
   },
   {
@@ -65,7 +65,7 @@ export const heroPages: HeroPage[] = [
     kind: 'text',
     title: t('Flick through', '連翻', '连翻'),
     body: t(
-      'Jump to any page and every sheet in between turns on the way.',
+      'Jump to any page and the sheets in between turn on the way.',
       '跳到任何一頁，中間的紙會一張接一張翻過去。',
       '跳到任意一页，中间的纸会一张接一张翻过去。',
     ),

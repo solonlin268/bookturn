@@ -168,7 +168,7 @@ export function mountMini(
 // ── Playground book ─────────────────────────────────────
 
 /**
- * The sample book's text: a short guide, one spread per option on the right. Everything it says
+ * The sample book's text: a short guide, a spread for each thing to try. Everything it says
  * the book does, the library does: check it against the options before changing a word.
  */
 const ARTICLES = [
@@ -206,17 +206,17 @@ const ARTICLES = [
       '书旁叠起的书页边缘，告诉你读到哪里：越往后读，左边叠得越厚。',
     ),
     t(
-      'Point at them to see which page is where. Click, or drag along them, to go straight there.',
-      '滑鼠移上去會顯示每個位置是第幾頁。點一下，或沿著邊緣拖曳，就能直接跳過去。',
-      '鼠标移上去会显示每个位置是第几页。点一下，或沿着边缘拖动，就能直接跳过去。',
+      'The stack on the right thins out to match. A thicker book has thicker stacks, up to a limit.',
+      '右邊則會跟著變薄。書的頁數越多，邊緣就越厚，但有上限，不會佔掉太多版面。',
+      '右边则会跟着变薄。书的页数越多，边缘就越厚，但有上限，不会占掉太多版面。',
     ),
   ],
   [
     t('Sticky tabs', '索引貼', '索引贴'),
     t(
-      'Point at the edge beside an open page and click the tab that appears to stick it on. Double-click a tab to name it, or use its × to take it off.',
-      '把滑鼠移到打開那頁旁的書頁邊緣，點一下冒出來的索引貼就貼上了。點兩下可以替它取名，按 × 就撕掉。',
-      '把鼠标移到打开那页旁的书页边缘，点一下冒出来的索引贴就贴上了。双击可以给它命名，点 × 就撕掉。',
+      'Point at the edge beside an open page (or tap it) and press the tab that appears to stick it on. Double-click a tab to name it, or use its × to take it off. On a phone, tap to name, hold to take off.',
+      '滑鼠移到書頁邊緣（手機點一下邊緣），再點冒出來的索引貼就貼上了。點兩下取名，按 × 撕掉；手機則是點一下取名，長按撕掉。',
+      '鼠标移到书页边缘（手机点一下边缘），再点冒出来的索引贴就贴上了。双击命名，点 × 撕掉；手机则是点一下命名，长按撕掉。',
     ),
     t(
       'Every change is reported to your code, so you can save each reader’s tabs and put them back next time.',
@@ -238,25 +238,25 @@ const ARTICLES = [
     ),
   ],
   [
-    t('Buttons and thumbnails', '翻頁按鈕與縮圖', '翻页按钮与缩略图'),
+    t('Ways around', '翻頁與跳頁', '翻页与跳页'),
     t(
       'Page buttons put previous and next arrows beside the book, for readers who would rather click than drag.',
       '「顯示翻頁按鈕」會在書的兩側放上前後頁按鈕，給習慣點按、不想拖曳的讀者。',
       '“显示翻页按钮”会在书的两侧放上前后页按钮，给习惯点击、不想拖动的读者。',
     ),
     t(
-      'Thumbnails add a strip of every spread under the book. Click one to turn straight to it.',
-      '「顯示縮圖」會在書下方排出每一組跨頁，點一下就直接翻過去。',
-      '“显示缩略图”会在书下方排出每一组跨页，点一下就直接翻过去。',
+      'Thumbnails add a strip of every spread under the book. Click one to turn straight to it. The page slider does the same in a single bar: drag it and the book turns with you.',
+      '「顯示縮圖」會在書下方排出每一組跨頁，點一下就直接翻過去。「顯示進度滑桿」則更省空間：一邊拖曳，書就一邊跟著翻。',
+      '“显示缩略图”会在书下方排出每一组跨页，点一下就直接翻过去。“显示进度滑块”则更省空间：一边拖动，书就一边跟着翻。',
     ),
   ],
 ] as const;
 
 function articlePage(element: HTMLElement, number: number, total: number) {
   if (number === 1) {
-    return html(element, 'pg-board pg-cover pg-cover-small', `${MARK_LIGHT}<p class="pg-cover-name">${runtime.anthologyName[locale]}</p><p class="pg-cover-line">${runtime.anthologyLine[locale]}</p>`);
+    return html(element, 'pg-board pg-cloth pg-cover pg-cover-small', `${MARK_LIGHT}<p class="pg-cover-name">${runtime.anthologyName[locale]}</p><p class="pg-cover-line">${runtime.anthologyLine[locale]}</p>`);
   }
-  if (number === total) return html(element, 'pg-board', '');
+  if (number === total) return html(element, 'pg-board pg-cloth', '');
   // One article a spread: its title and first paragraph on the left, the second on the right
   const [title, first, second] = ARTICLES[Math.floor((number - 2) / 2) % ARTICLES.length]!;
   const opening = number % 2 === 0;
@@ -272,7 +272,7 @@ function articlePage(element: HTMLElement, number: number, total: number) {
 export function playgroundThumbnail(number: number, total = PLAYGROUND_PAGES) {
   const element = document.createElement('div');
   if (number === 1 || number === total) {
-    element.className = 'pg-thumb pg-thumb-board';
+    element.className = 'pg-thumb pg-thumb-board pg-cloth';
     return element;
   }
   const opening = number % 2 === 0;

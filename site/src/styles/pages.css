@@ -61,6 +61,16 @@
 
 .pg-mini-board { justify-content: flex-end; padding: 8cqh 9cqw; }
 
+/*
+ * Green cloth, for a book that lies on the board-blue desk (the playground): in the blue cloth its
+ * covers would melt into the desk. Not vermilion, or the mark's leaf would vanish.
+ */
+.pg-cloth {
+  --board: #355c40;
+  --board-rule: rgb(233 227 214 / 0.18);
+  --board-ink-2: #c3d0c3;
+}
+
 /* ── Endpapers: plain coloured stock, as in a cloth-bound book ── */
 
 .pg-endpaper {

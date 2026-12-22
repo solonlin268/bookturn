@@ -20,7 +20,7 @@ import { createThumbnails } from '../dom/thumbnails';
  *
  * Attributes: `pages` (URLs separated by spaces or ", ", a JSON array of sources, or a page count), `page`, `mode`, `cover`
  * (`"false"` to pair 1–2), `direction` (`"rtl"` for a book that opens to the left), `hard-cover`, `page-edges`, `paper`, `aspect-ratio`,
- * `duration`, `max-zoom`, `label`, `tearable`, `nav-buttons`, `edit-bookmarks`, `bookmarks` (a JSON array of
+ * `duration`, `max-zoom`, `label`, `tearable`, `nav-buttons`, `slider`, `edit-bookmarks`, `bookmarks` (a JSON array of
  * `{ page, color, label }`), `sync-url` (its value names the key; empty: `page`), `autoplay`
  * (its value is the ms per spread; empty: 4000), and
  * `no-corners` / `no-swipe` / `no-wheel` / `no-keyboard` / `no-pinch` / `no-double-tap` to turn
@@ -30,7 +30,8 @@ import { createThumbnails } from '../dom/thumbnails';
  * The element's own children stay in it and go fullscreen with it: put your controls there.
  * Children with `slot="prev"` / `slot="next"` are what the built-in buttons (`nav-buttons`) show
  * instead of their chevrons: they are moved into the buttons (see `navIcons` in bookturn/dom), and
- * are hidden while there are no buttons.
+ * are hidden while there are no buttons. `slot="slider-thumb"` is the same for the thumb of the
+ * slider (`slider`).
  *
  * Events (detail in brackets): `pagechange` (page), `spreadchange` (spread), `flipstart` (spread),
  * `flipend` (spread), `tear` (spread), `zoomchange` (zoom), `fullscreenchange` (boolean),
@@ -85,6 +86,7 @@ const ATTRIBUTES = [
   'pages',
   'paper',
   'paper-color',
+  'slider',
   'sync-url',
   'tearable',
 ];
@@ -161,7 +163,7 @@ export function defineBookTurn(name = 'book-turn') {
     // a class on the child should not show it either
     style.textContent =
       `:where(${name}) { display: block; position: relative; }\n` +
-      `${name} > [slot='prev'], ${name} > [slot='next'] { display: none; }`;
+      `${name} > [slot='prev'], ${name} > [slot='next'], ${name} > [slot='slider-thumb'] { display: none; }`;
     document.head.append(style);
   }
 
@@ -176,8 +178,8 @@ export function defineBookTurn(name = 'book-turn') {
     /** Parsed `pages` attribute, kept so unrelated attribute changes don't hand over a "new" page list (which redraws every page) */
     #pages: { parsed: PageSource[] | number; source: null | string } = { parsed: [], source: null };
     #options: Partial<FlipbookOptions> = {};
-    /** Children with slot="prev" / "next", in the buttons while the book has them */
-    #icons: { next?: Node; prev?: Node } = {};
+    /** Children with slot="prev" / "next" / "slider-thumb", in the buttons and slider while the book has them */
+    #icons: { next?: Node; prev?: Node; 'slider-thumb'?: Node } = {};
     /** The same object while the same children are given: the book compares each entry by identity */
     #iconsGiven: FlipbookOptions['navIcons'];
     #watching: MutationObserver | null = null;
@@ -248,7 +250,9 @@ export function defineBookTurn(name = 'book-turn') {
       this.#host = host;
       this.#findIcons();
       this.#watching = new MutationObserver(() => {
-        if (this.#findIcons()) this.#book?.setOptions({ navIcons: this.#resolve().navIcons });
+        if (!this.#findIcons()) return;
+        const { navIcons, sliderThumb } = this.#resolve();
+        this.#book?.setOptions({ navIcons, sliderThumb });
       });
       this.#watching.observe(this, { childList: true });
       this.#book = createFlipbook(host, {
@@ -322,25 +326,25 @@ export function defineBookTurn(name = 'book-turn') {
       this.#book?.zoomTo(value);
     }
 
-    /** Pick up children with slot="prev" / "next"; whether they changed */
+    /** Pick up children with slot="prev" / "next" / "slider-thumb"; whether they changed */
     #findIcons() {
       let changed = false;
-      for (const direction of ['prev', 'next'] as const) {
-        const child = this.querySelector(`:scope > [slot='${direction}']`) ?? undefined;
-        const held = this.#icons[direction];
+      for (const slot of ['prev', 'next', 'slider-thumb'] as const) {
+        const child = this.querySelector(`:scope > [slot='${slot}']`) ?? undefined;
+        const held = this.#icons[slot];
         // A new child replaces the one held; one taken out of the element (or the button) is gone
         const now = child ?? (held && this.contains(held) ? held : undefined);
         if (now !== held) {
-          this.#icons[direction] = now;
+          this.#icons[slot] = now;
           changed = true;
         }
       }
       return changed;
     }
 
-    /** Button content the book gave back (buttons gone, or the book) goes back into the element */
+    /** Content the book gave back (buttons or slider gone, or the book) goes back into the element */
     #restoreIcons() {
-      for (const icon of [this.#icons.prev, this.#icons.next]) if (icon && !icon.parentNode) this.append(icon);
+      for (const icon of Object.values(this.#icons)) if (icon && !icon.parentNode) this.append(icon);
     }
 
     #navIcons(): FlipbookOptions['navIcons'] {
@@ -376,6 +380,8 @@ export function defineBookTurn(name = 'book-turn') {
         paper: (this.getAttribute('paper') as null | PaperName) ?? undefined,
         paperColor: this.getAttribute('paper-color') ?? undefined,
         pinch: flag('no-pinch'),
+        slider: this.hasAttribute('slider') && this.getAttribute('slider') !== 'false',
+        sliderThumb: this.#icons['slider-thumb'],
         swipe: flag('no-swipe'),
         // The value names the key; present but empty is the default key
         syncUrl: this.hasAttribute('sync-url') && this.getAttribute('sync-url') !== 'false' ? this.getAttribute('sync-url') || true : false,

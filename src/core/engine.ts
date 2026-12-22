@@ -346,6 +346,8 @@ export const RELEASE = {
 const RIFFLE_TIME = 1600;
 /** Each sheet of a riffle turns in at least this long (ms), or it stops reading as turning */
 const RIFFLE_SHEET_TIME = 220;
+/** … and in this long, at most, while it follows a slider (see `riffleTo`) */
+const SCRUB_SHEET_TIME = 320;
 
 /**
  * The spreads a riffle lands on, at most `max` of them, ending on the target. A long jump does not
@@ -407,6 +409,8 @@ export class FlipEngine {
     direction: 'next' | 'prev' | null;
     lastAt: number;
     lastX: number;
+    /** The way the first sheet this drag lifted was going */
+    lifted: 'next' | 'prev' | null;
     /** Distance from the press to the right edge of the view; bounds how far single-page backward turns travel */
     room: number;
     startedAt: number;
@@ -555,10 +559,13 @@ export class FlipEngine {
       const width = this.size?.width ?? 0;
       if (!width) return;
       // Only the side being held can turn, in its own direction (same as the corners): the right
-      // page turns forward, the left page back. In single-page mode the one visible page is split
-      // down its middle.
-      const middle = this.layout.double ? width : width * 1.5;
-      const wrongWay = () => (state.direction === 'next') !== this.toBook(state.startX, state.startY).x >= middle;
+      // page turns forward, the left page back. In single-page mode there is one page and no
+      // other side: a drag anywhere on it turns either way. Once it has lifted a sheet it keeps to
+      // that way, so pulling back past the start takes the turn back rather than turning the other.
+      const wrongWay = () =>
+        this.layout.double
+          ? (state.direction === 'next') !== this.toBook(state.startX, state.startY).x >= width
+          : state.lifted !== null && state.lifted !== state.direction;
       // Checked first as things stand, so dragging back past the start leaves the sheet that was
       // let down to land, rather than settling it flat at once
       if (wrongWay()) {
@@ -580,6 +587,7 @@ export class FlipEngine {
       // Single-page backward turns only: a page width of finger travel unfolds the whole sheet,
       // less when the press starts close to the edge
       state.travel = clamp(state.room * 0.9, width * 0.4, width);
+      state.lifted = state.direction;
       created.zone = PAGE_DRAG;
       created.follow = { ...created.start };
       this.motion = created;
@@ -631,6 +639,7 @@ export class FlipEngine {
       direction: null,
       lastAt: now,
       lastX: input.x,
+      lifted: null,
       room,
       startedAt: now,
       startX: input.x,
@@ -1043,6 +1052,34 @@ export class FlipEngine {
     }
     this.motion = next;
     this.tweenTo(next, true, true);
+  }
+
+  /**
+   * Turn towards a spread that keeps changing, as a slider is dragged. Where `turnTo` ends what is
+   * in the air and starts again, this carries on from it: more sheets take off after the ones
+   * turning, and when the target falls behind them they land first and the book turns back. However
+   * far ahead the target is, only a few sheets go, so the book keeps up. One onFlipStart as it sets
+   * off, one onFlipEnd where it comes to rest.
+   */
+  riffleTo(page: number) {
+    if (!this.animated || !this.size) return this.turnTo(page);
+    const target = this.layout.spreadOf(page)[0];
+    const flight = this.riffle;
+    if (!flight) {
+      if (this.motion?.tween?.commit && this.motion.to === target) return;
+      this.settle();
+      if (target === this.shown) return;
+      this.torn = null;
+      this.options.onFlipStart?.(target);
+      return this.startScrub(target);
+    }
+    flight.target = target;
+    // The sheets in the air all go one way: any more have to go on from the last of them
+    const last = flight.sheets.at(-1);
+    const forward = last ? last.to > last.from : target > flight.at;
+    const ahead = target !== flight.at && target > flight.at === forward;
+    flight.pending = ahead ? riffleSteps(this.layout.stepsBetween(flight.at, target), this.riffleLimit) : [];
+    flight.nextAt = Math.max(flight.nextAt, this.scheduler.now());
   }
 
   /** Move a tween forward in time; returns whether it has finished */
@@ -1597,6 +1634,21 @@ export class FlipEngine {
     this.run();
   }
 
+  private startScrub(target: number) {
+    const duration = Math.min(this.duration, SCRUB_SHEET_TIME);
+    this.riffle = {
+      at: this.shown,
+      duration,
+      gap: duration / this.riffleLimit,
+      launched: 0,
+      nextAt: this.scheduler.now(),
+      pending: riffleSteps(this.layout.stepsBetween(this.shown, target), this.riffleLimit),
+      sheets: [],
+      target,
+    };
+    this.run();
+  }
+
   private step(now: number) {
     if (this.riffle) return this.stepRiffle(now);
     const current = this.motion;
@@ -1666,6 +1718,13 @@ export class FlipEngine {
     }
     if (flight.sheets.length === 0 && flight.pending.length === 0) {
       this.riffle = null;
+      // The target fell behind the sheets while they were turning (see riffleTo): now turn back
+      if (flight.at !== flight.target) {
+        this.shown = flight.at;
+        this.startScrub(flight.target);
+        this.changed();
+        return;
+      }
       this.shown = flight.target;
       this.options.onFlipEnd?.(flight.target);
       this.changed();

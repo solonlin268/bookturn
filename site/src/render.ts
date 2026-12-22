@@ -4,7 +4,7 @@
  * no flash on load) and main.ts only brings them to life.
  */
 import { extras, features } from './content/features';
-import { controls } from './content/playground';
+import { type Control, controlGroups } from './content/playground';
 import { offers, site } from './content/site';
 import { showcase } from './content/showcase';
 import { frameworks } from './content/snippets';
@@ -53,7 +53,28 @@ function renderExtras(locale: Locale) {
     .join('\n');
 }
 
+/** Tabs over the option groups, for a phone; on wider screens every group shows (site.css) */
+function renderControlTabs(locale: Locale) {
+  return controlGroups
+    .map(
+      (group, index) =>
+        `<button type="button" role="tab" aria-controls="options-${group.id}" aria-selected="${index === 0}" tabindex="${index === 0 ? 0 : -1}">${escape(group.label[locale])}</button>`,
+    )
+    .join('');
+}
+
 function renderControls(locale: Locale) {
+  return controlGroups
+    .map(
+      (group, index) =>
+        `<div class="control-group" id="options-${group.id}" role="group" aria-labelledby="options-${group.id}-title"${index === 0 ? '' : ' hidden'}><h3 id="options-${group.id}-title">${escape(group.label[locale])}</h3>
+${renderGroup(group.controls, locale)}
+</div>`,
+    )
+    .join('\n');
+}
+
+function renderGroup(controls: Control[], locale: Locale) {
   return controls
     .map((control) => {
       const label = escape(control.label[locale]);
@@ -206,6 +227,7 @@ export function slots(locale: Locale, version: string): Record<string, string> {
     features: renderFeatures(locale),
     extras: renderExtras(locale),
     controls: renderControls(locale),
+    controlTabs: renderControlTabs(locale),
     frameworks: renderFrameworks(),
     showcase: renderShowcase(locale),
     showcaseTitle: escape(showcase[0]!.title[locale]),

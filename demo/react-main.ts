@@ -53,6 +53,8 @@ function App() {
   const [hardCover, setHardCover] = useState(true);
   const [pageEdges, setPageEdges] = useState(true);
   const [navButtons, setNavButtons] = useState(true);
+  const [slider, setSlider] = useState(false);
+  const [ownSlider, setOwnSlider] = useState(false);
   const [thumbnails, setThumbnails] = useState(true);
   const [editBookmarks, setEditBookmarks] = useState(true);
   const [arrows, setArrows] = useState(false);
@@ -90,6 +92,12 @@ function App() {
     bookmarks,
     editBookmarks,
     navButtons,
+    slider,
+    // The slider with React content of our own; the cover keeps the built-in text
+    sliderThumb: ownSlider ? h('b', { className: 'own-thumb' }, '◆') : undefined,
+    sliderTip: ownSlider
+      ? ([first]: [number, number]) => (first > 1 ? h('i', { className: 'own-tip' }, `React ${first}, clicked ${clicks}`) : null)
+      : undefined,
     // The built-in buttons with React content of our own instead of their chevrons
     navIcons: arrows
       ? { next: arrow('M5 12h14M13 6l6 6-6 6'), prev: arrow('M19 12H5M11 6l-6 6 6 6') }
@@ -162,6 +170,8 @@ function App() {
         toggle('hard-cover', 'Hard cover', hardCover, setHardCover),
         toggle('page-edges', 'Page edges', pageEdges, setPageEdges),
         toggle('nav-buttons', 'Turn buttons', navButtons, setNavButtons),
+        toggle('slider', 'Slider', slider, setSlider),
+        toggle('own-slider', 'Own slider content', ownSlider, setOwnSlider),
         toggle('thumbnails', 'Thumbnails', thumbnails, setThumbnails),
         toggle('edit-bookmarks', 'Edit bookmarks', editBookmarks, setEditBookmarks),
         toggle('autoplay', 'Autoplay', autoplay, setAutoplay),
