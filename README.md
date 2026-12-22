@@ -44,7 +44,7 @@
     <td width="25%" valign="top">
       <img src=".github/assets/flick.gif" alt="Riffling through a book">
       <h4>Flick through</h4>
-      Jump ahead and every sheet in between turns, one after another, like thumbing through a book.
+      Jump ahead and the sheets in between turn one after another, like thumbing through a book.
     </td>
     <td width="25%" valign="top">
       <img src=".github/assets/papers.gif" alt="The same page turned on bible paper, magazine paper and card">
@@ -70,15 +70,15 @@
       <h3>Mark your place</h3>
       Tabs stick out of the edge at the pages they mark and turn over with them. Readers add,
       name and peel off their own, and you get every change to save. The page edges grow thicker
-      as they read; drag along them to jump anywhere.
+      as they read, so they can see how far in they are.
     </td>
     <td width="52%"><img src=".github/assets/tabs.gif" alt="Bookmark tabs turning over with their pages"></td>
   </tr>
 </table>
 
 And more: zoom that redraws pages sharp (pinch, Ctrl + scroll, double-tap), fullscreen with a
-fallback on iPhone, right-to-left books, a thumbnail strip, URL sync and autoplay, built-in or
-your own turn buttons.
+fallback on iPhone, right-to-left books, a page slider the book turns along with, a thumbnail
+strip, URL sync and autoplay, built-in or your own turn buttons.
 
 ## Works with the pages you already have
 
@@ -134,15 +134,16 @@ createFlipbook(document.querySelector('#book'), {
 ```
 
 Give `#book` a size (say `height: 600px`); the book fills it. Using React, Vue or plain HTML? See [React](#react), [Vue](#vue) and [Web component](#web-component).
-Every option can be tried, with the code to copy, in the
+The main options can be tried, with the code to copy, in the
 [playground](https://bookturn.pages.dev/#playground).
 
 ## Documentation
 
 [Browsers](#browsers) ·
 [Install](#install) · [Entry points](#entry-points) · [Plain JavaScript](#plain-javascript) ·
-[Web component](#web-component) · [React](#react) · [Vue](#vue) · [Thumbnails](#thumbnails) ·
-[Turn buttons](#turn-buttons) · [Page edges](#page-edges) · [Bookmarks](#bookmarks) ·
+[Web component](#web-component) · [React](#react) · [Vue](#vue) ·
+[Turning and zooming](#turning-and-zooming) · [Thumbnails](#thumbnails) ·
+[Turn buttons](#turn-buttons) · [Page slider](#page-slider) · [Page edges](#page-edges) · [Bookmarks](#bookmarks) ·
 [URL and autoplay](#url-and-autoplay) · [Hard covers](#hard-covers) ·
 [Right-to-left books](#right-to-left-books) · [Keyboard and screen readers](#keyboard-and-screen-readers) ·
 [Tearing pages out](#tearing-pages-out) · [HTML pages](#html-pages-and-the-back-of-a-sheet) ·
@@ -212,7 +213,7 @@ changed, and reads what it needs from the book. It returns a function that stops
 </script>
 ```
 
-Attributes: `pages` (URLs separated by spaces, optionally with commas as in `a.jpg, b.jpg` — like `srcset`, a comma alone does not separate, so URLs that contain commas stay intact; or a JSON array; or a page count), `page`, `mode`, `cover="false"`, `paper`, `paper-color`, `aspect-ratio` (e.g. `3/4`), `duration`, `max-zoom`, `label`, `tearable`, `direction="rtl"`, `hard-cover`, `page-edges`, `nav-buttons` (children with `slot="prev"` / `slot="next"` become their icons; see [Turn buttons](#turn-buttons)), `edit-bookmarks`, `bookmarks` (a JSON array, e.g. `bookmarks='[{"page": 6, "label": "Letters"}]'`), `sync-url` (its value names the key, e.g. `sync-url="issue"`; empty: `page`), `autoplay` (its value is the ms per spread; empty: 4000), and `no-corners`, `no-swipe`, `no-wheel`, `no-keyboard`, `no-pinch`, `no-double-tap`. Set any other option through the `options` property.
+Attributes: `pages` (URLs separated by spaces, optionally with commas as in `a.jpg, b.jpg` — like `srcset`, a comma alone does not separate, so URLs that contain commas stay intact; or a JSON array; or a page count), `page`, `mode`, `cover="false"`, `paper`, `paper-color`, `aspect-ratio` (e.g. `3/4`), `duration`, `max-zoom`, `label`, `tearable`, `direction="rtl"`, `hard-cover`, `page-edges`, `nav-buttons` (children with `slot="prev"` / `slot="next"` become their icons; see [Turn buttons](#turn-buttons)), `slider` (a child with `slot="slider-thumb"` becomes its thumb; see [Page slider](#page-slider)), `edit-bookmarks`, `bookmarks` (a JSON array, e.g. `bookmarks='[{"page": 6, "label": "Letters"}]'`), `sync-url` (its value names the key, e.g. `sync-url="issue"`; empty: `page`), `autoplay` (its value is the ms per spread; empty: 4000), and `no-corners`, `no-swipe`, `no-wheel`, `no-keyboard`, `no-pinch`, `no-double-tap`. Set any other option through the `options` property, once `defineBookTurn()` has run.
 Events: `pagechange`, `spreadchange`, `flipstart`, `flipend`, `tear`, `zoomchange`, `fullscreenchange`, `bookmarkschange`, `playingchange`, `bookchange` (the value is in `event.detail`). The element has the same methods as `createFlipbook`, and `book`: the underlying Flipbook while connected (`bookchange` tells when it is made or destroyed).
 
 ## React
@@ -240,7 +241,7 @@ export function Reader({ pages }: { pages: string[] }) {
 
 - `page` / `onPageChange` and `zoom` / `onZoomChange` work controlled, or leave them out (`defaultPage`) for an uncontrolled book. When controlled, the book follows the prop: a gesture turns the page and asks through `onPageChange`, and if you keep the old value the book turns back. A controlled value out of range is reported back clamped.
 - HTML pages: `pages={12}` with `renderPage={(page, { zoomed }) => <MyPage number={page} />}`. They are rendered through portals, so they share your app's state and context.
-- `navIcons={{ prev: <ArrowLeft />, next: <ArrowRight /> }}` draws the built-in buttons' content (with `navButtons`), through portals like pages. See [Turn buttons](#turn-buttons).
+- `navIcons={{ prev: <ArrowLeft />, next: <ArrowRight /> }}` draws the built-in buttons' content (with `navButtons`), through portals like pages. See [Turn buttons](#turn-buttons). `sliderThumb` and `sliderTip` do the same for the [page slider](#page-slider).
 - `ref` gives the same methods as `createFlipbook` plus the current state, and `book`, the underlying Flipbook (for `<FlipbookThumbnails>`). All other options are props.
 - Passing a new but identical `pages` array on every render is fine; pages are compared by content. So is `bookmarks`: pass it with `onBookmarksChange` to keep what the reader marks (see [Bookmarks](#bookmarks) for how the two stay in step).
 
@@ -276,6 +277,9 @@ HTML pages: pass the page count and render each page through the `#page` slot.
 </Flipbook>
 ```
 
+The other slots: the default one for controls laid over the book, `#prev` / `#next` for the
+[turn buttons](#turn-buttons), and `#slider-thumb` / `#slider-tip` for the [page slider](#page-slider).
+
 ### Props
 
 | Prop | Default | |
@@ -287,14 +291,18 @@ HTML pages: pass the page count and render each page through the `#page` slot.
 | `navLabels` | — | Their accessible names, `{ prev, next }`. Default `'Previous page'`, `'Next page'` |
 | `bookmarkLabels` | — | Names of the bookmark controls, from the page's label: `{ add, rename }`, e.g. ``{ add: (page) => `Bookmark ${page}` }``. Default `'Add a bookmark: Page 3'`, `'Name the bookmark: Page 3'` |
 | `navIcons` | — | Vanilla: what they show instead of the chevrons, `{ prev?, next? }`, each a Node or an HTML string. In Vue the `#prev` / `#next` slots, in React `ReactNode`s. See [Turn buttons](#turn-buttons) |
-| `pageEdges` | `false` | Page edges beside the book, thick as the pages on each side; click or drag along them to go there. See [Page edges](#page-edges) |
+| `slider` | `false` | A slider under the book: shows how far in the reader is and goes anywhere. See [Page slider](#page-slider) |
+| `sliderLabel` | `'Page'` | Its accessible name |
+| `sliderThumb` | — | Vanilla: what its thumb shows instead of the dot, a Node or an HTML string. In Vue the `#slider-thumb` slot, in React a `ReactNode`, in `<book-turn>` a child with `slot="slider-thumb"`. See [Page slider](#page-slider) |
+| `sliderTip` | — | `(spread, total) => Node \| string \| null`: what shows beside the thumb while it is dragged; `null` for the text of `spreadLabel`. In Vue the `#slider-tip` slot, in React it returns a `ReactNode` |
+| `pageEdges` | `false` | Page edges beside the book, thick as the pages on each side. See [Page edges](#page-edges) |
 | `hardCover` | `false` | The first and last pages are boards: they turn rigid, in 3D. See [Hard covers](#hard-covers) |
 | `direction` | `'ltr'` | `'rtl'`: the book opens to the left. See [Right-to-left books](#right-to-left-books) |
 | `paper` | `'newspaper'` | How the paper moves and looks: `'newspaper'` (thin, slow, ink shows through), `'book'` (uncoated, the middle), `'magazine'` (coated, quicker, glossy fold), `'cardstock'` (stiff, snaps over, hard to tear), `'bible'` (onionskin: see-through, drifts, tears easily), or `{ base?, ...overrides }` (see `Paper`) |
 | `paperColor` | read from the pages | The colour of the paper itself, for the page edges, what a torn-out page leaves behind and its torn rim. By default it is read from the margins of image pages (same origin, a data URL or CORS) or the background of custom pages, leaving out the covers |
 | `aspectRatio` | `1 / √2` | Page width / height |
 | `duration` | `700` | Turn duration in ms; `0` disables animation |
-| `corners` / `swipe` / `wheel` / `keyboard` / `pinch` / `doubleTap` | `true` | Turn individual interactions off |
+| `corners` / `swipe` / `wheel` / `keyboard` / `pinch` / `doubleTap` | `true` | Turn individual interactions off. See [Turning and zooming](#turning-and-zooming) |
 | `tearable` | `false` | Tear pages out: see [Tearing pages out](#tearing-pages-out) |
 | `v-model:bookmarks` | — | Tabs marking pages: `{ page, color?, label? }`. See [Bookmarks](#bookmarks) |
 | `editBookmarks` | `false` | The reader adds and takes off tabs in the book |
@@ -305,10 +313,29 @@ HTML pages: pass the page count and render each page through the `#page` slot.
 | `fullscreenZIndex` | `1000` | Only for browsers without popover (iOS 16 and earlier); see [Fullscreen](#fullscreen) |
 | `priority` | `false` | Load the first visible pages at high priority (when the book is the LCP element) |
 | `label` / `pageLabel` | English | Accessible names |
-| `spreadLabel` | `Pages 2–3 of 12` | What screen readers announce when other pages show: `(spread, total) => string` |
+| `spreadLabel` | `Pages 2–3 of 12` | What screen readers announce when other pages show, and what the slider names as it is dragged: `(spread, total) => string` |
 
 `v-model:page`, `v-model:zoom`, `v-model:bookmarks`. Events: `flipStart`, `flipEnd`, `tear`, `spreadChange`, `fullscreenChange`, `playingChange`.
 Exposed methods, also passed as default-slot props: `goTo`, `next`, `prev`, `zoomIn`, `zoomOut`, `zoomTo`, `resetZoom`, `toggleFullscreen`, `exitFullscreen`, `toggleBookmark`, `play`, `pause`, plus `spread`, `canPrev`, `canNext`, `isDouble`, `isFullscreen`, `playing`. The template ref also has `book`, the underlying Flipbook (null until mounted), which `<FlipbookThumbnails>` takes.
+
+## Turning and zooming
+
+What readers can do in the book itself, and the option that turns it off:
+
+| | | Option |
+|---|---|---|
+| **Drag** | Press anywhere on a page and pull; let go and it turns or falls back. With two pages showing, the right one turns on and the left one back; with a single page, a drag anywhere on it turns either way. Swiping up or down scrolls the page around the book | `swipe` |
+| **Corners** | Point at a corner and it lifts; click or drag it to turn | `corners` |
+| **Wheel** | A page per scroll. While the pointer is on the book the page around it doesn't scroll: on a page that has to, set `wheel: false` | `wheel` |
+| **Keys** | Once the book has focus. See [Keyboard and screen readers](#keyboard-and-screen-readers) | `keyboard` |
+| **Pinch** | Two fingers, or Ctrl + wheel (a trackpad pinch), zoom at that point | `pinch` |
+| **Double-tap** | Or a double-click: twice the size at that point, and back | `doubleTap` |
+
+Zoomed in, a drag or the wheel moves around the page, up to `maxZoom`. An image page with a
+`srcLarge` loads it then.
+
+The [turn buttons](#turn-buttons), [page slider](#page-slider), [thumbnails](#thumbnails) and reader's
+[bookmarks](#bookmarks) are off until you ask for them.
 
 ## Thumbnails
 
@@ -442,6 +469,88 @@ createFlipbook(el, {
 For buttons of your own, skip `navButtons` and call `prev()` / `next()`, reading `canPrev` /
 `canNext` from the state (in Vue and React, the default slot or children get both).
 
+## Page slider
+
+`slider: true` puts a slider under the book, as wide as the open book. It shows how far in the reader
+is, and takes them anywhere: drag along it and the book turns with it, or press anywhere on it to go
+there. In a right-to-left book it runs from right to left.
+
+The page changes as it is dragged: `onPageChange` and `onSpreadChange` report each spread it comes to,
+while the sheets turning on the way count as one turn (`onFlipStart` as they set off, `onFlipEnd` where
+the book comes to rest). Dragged fast, only some of the sheets in between turn, so the book keeps up.
+With `syncUrl` a whole drag is one history entry.
+
+It takes 44px of the book's height, all of which can be pressed, so it is easy to hit with a finger;
+swiping up or down on it scrolls the page. From the keyboard it is a tab stop of its own: the arrow
+keys move a spread, Page Up / Page Down a tenth of the book, Home / End to either end. The pages it
+names while dragged (and to screen readers) come from `spreadLabel`.
+
+Like the buttons it is styled at zero specificity, with custom properties for the colours:
+
+```css
+.my-book {
+  --bookturn-slider-color: #b3401f; /* the part read and the thumb; default: the text colour */
+  --bookturn-slider-track: #888;    /* the whole track, drawn at a quarter strength */
+}
+/* [data-bookturn-slider], and in it [data-bookturn-slider-track | -fill | -thumb | -tip];
+   [data-sliding] on the slider while it is dragged */
+```
+
+The thumb stays under the finger and settles on the nearest spread when let go. The slider can be
+used together with [thumbnails](#thumbnails).
+
+### Your own thumb and tip
+
+The thumb can be an icon, and the tip beside it while it is dragged can name the chapter or show the
+page. Both are to look at: the book still does the dragging, the keyboard and the names for screen
+readers.
+
+```js
+createFlipbook(container, {
+  pages,
+  slider: true,
+  sliderThumb: '<svg …>…</svg>',
+  sliderTip: ([first]) => {
+    const img = document.createElement('img');
+    img.src = `/thumbs/${first}.jpg`;
+    img.alt = '';
+    return img;
+  },
+});
+```
+
+```vue
+<Flipbook :pages="pages" slider>
+  <template #slider-thumb><BookmarkIcon /></template>
+  <template #slider-tip="{ spread, total, label }">{{ chapterOf(spread[0]) }} · {{ label }}</template>
+</Flipbook>
+```
+
+```tsx
+<Flipbook pages={pages} slider sliderThumb={<BookmarkIcon />} sliderTip={([first]) => <Chapter page={first} />} />
+```
+
+```html
+<book-turn pages="…" slider><svg slot="slider-thumb" …>…</svg></book-turn>
+
+<script type="module">
+  import { defineBookTurn } from 'https://esm.sh/bookturn/element';
+  defineBookTurn();
+  // After defineBookTurn(): before it, the element does not know the property yet
+  document.querySelector('book-turn').options = { sliderTip: ([first]) => `Chapter ${chapterOf(first)}` };
+</script>
+```
+
+- `spread` is the two page numbers (the same number twice for a page on its own). The function is
+  called once for each spread the thumb comes to, not on every move.
+- A string is HTML: pass trusted markup only. For plain text from elsewhere return
+  `document.createTextNode(text)`. A Node is moved in, and taken out again when it is replaced, when
+  `slider` goes off, or on `destroy()`.
+- The tip keeps its dark box; style it away with `[data-bookturn-slider-tip]`. Return `null` (in
+  Vue, print `label`) to show the usual text.
+- Keep the thumb within the slider's 44px. It is centred on its place and, unlike the buttons'
+  icons, not mirrored in an `rtl` book.
+
 ## Page edges
 
 `pageEdges: true` draws the edges of the stacked pages on either side of the open book, as you
@@ -450,11 +559,9 @@ The book's thickness (a hair per sheet, up to a limit, so a long book doesn't ta
 shared out between the two sides, so the left grows and the right shrinks as you read. In single-page
 mode only the pages to come are shown.
 
-The stacks are also a way to move through the book. Hover one to see which page lies at that point:
-from the page nearest the open spread at the top, to the first or last page at the bottom. Click
-to go there, or press and drag along the stack and let go on the page you want; the book riffles
-to it. (Keyboard users have Home, End and the arrow keys.) The stacks take a little room beside the
-book, which is made a little smaller to fit.
+They are only to look at: a drag that starts on them turns a page like any other. To jump through the
+book, give readers the [slider](#page-slider), [thumbnails](#thumbnails) or [bookmarks](#bookmarks),
+or call `goTo`. The stacks take a little room beside the book, which is made a little smaller to fit.
 
 ## Bookmarks
 
@@ -520,7 +627,7 @@ starts over), `state.playing` says whether it is on and `onPlayingChange` report
 - A mouse over the book, or focus inside it, holds the next turn back (the interval starts over
   once it leaves); so does a hidden tab.
 - Anything else that moves the book stops autoplay for good: a drag, a corner, a key, the wheel, a
-  tab, the page edges, `goTo` / `next` / `prev`. It never turns while a sheet is held or moving, or
+  tab, the slider, `goTo` / `next` / `prev`. It never turns while a sheet is held or moving, or
   while the book is zoomed in.
 - Only a new `autoplay` value starts or stops it: passing the same value again (as frameworks do on
   every render) leaves autoplay stopped by the reader stopped. In Vue and React, bind it to state
@@ -553,7 +660,8 @@ keep their meaning (`next` is still the following page). The ← key turns forwa
 
 Once the book has focus: ← → turn (reversed in a right-to-left book), Page Up / Page Down turn back
 and forward, Home / End go to the first and last page, + − 0 zoom. `keyboard: false` turns them
-off. The book is a labelled region (`label`); whenever it shows other pages, screen readers hear
+off. The [turn buttons](#turn-buttons), [slider](#page-slider), [thumbnails](#thumbnails) and
+[bookmark tabs](#bookmarks) are tab stops with keys of their own. The book is a labelled region (`label`); whenever it shows other pages, screen readers hear
 the new ones (`spreadLabel`, through a polite live region). With `prefers-reduced-motion`, pages
 change without the turning animation.
 
@@ -566,6 +674,7 @@ createFlipbook(el, {
   pageLabel: (page) => `第 ${page} 頁`,
   spreadLabel: ([start, end], total) => `第 ${start}–${end} 頁，共 ${total} 頁`,
   navLabels: { prev: '上一頁', next: '下一頁' },
+  sliderLabel: '頁面',
   bookmarkLabels: { add: (page) => `在${page}加書籤`, rename: (page) => `為${page}的書籤命名` },
 });
 ```
@@ -631,7 +740,8 @@ pnpm build
 A pull request that changes what users get carries a changeset: run `pnpm changeset`, pick patch,
 minor or major (before 1.0, minor for a breaking change) and write one line for the changelog.
 Merging the "Version Packages" pull request sends the release to npm's stage queue; it goes live
-once a maintainer approves it there with two-factor authentication.
+once a maintainer approves it there with two-factor authentication, and gets its GitHub release
+within about an hour.
 
 ## License
 

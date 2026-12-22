@@ -152,7 +152,7 @@ test('<book-turn>: unrelated attribute changes keep custom pages as they are', a
   await expect(field).toHaveValue('kept');
 });
 
-test('page edges: as thick as the pages on each side, and a way to get there', async ({ page }) => {
+test('page edges: as thick as the pages on each side', async ({ page }) => {
   await page.goto('/vanilla.html');
   const before = page.locator('[data-bookturn-edge="before"]');
   const after = page.locator('[data-bookturn-edge="after"]');
@@ -191,18 +191,10 @@ test('page edges: as thick as the pages on each side, and a way to get there', a
   // Pages 1–5 on the left, 8–12 on the right: about the same
   expect(Math.abs(read - left)).toBeLessThan(2);
 
-  // Along the stack, nearest page at the top to the last at the bottom
-  const box = (await after.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + 3);
-  await expect(page.locator('[data-bookturn-edge-tip]')).toHaveText('Page 8');
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 3);
-  await expect(page.locator('[data-bookturn-edge-tip]')).toHaveText('Page 12');
-  await page.mouse.down();
-  await page.mouse.up();
+  // On the last page nothing is left to come
+  await page.evaluate(() => (window as unknown as { book: { goTo(n: number): void } }).book.goTo(12));
   await expect(page.getByTestId('spread')).toHaveText('Page 12 / 12');
   await expect(after).toBeHidden();
-  // The tip went with it: it named a page on a stack that is gone
-  await expect(page.locator('[data-bookturn-edge-tip]')).toBeHidden();
 
   // Resizing: the stack stays against the page at once, no easing behind it
   await page.setViewportSize({ width: 900, height: 700 });
@@ -217,6 +209,56 @@ test('page edges: as thick as the pages on each side, and a way to get there', a
     ),
   );
   expect(Math.abs(edge.x + edge.width - pageLeft)).toBeLessThan(1.5);
+});
+
+test('page edges: only to look at; a swipe that starts on them turns one page', async ({ page }) => {
+  await page.goto('/vanilla.html');
+  await page.evaluate(() => (window as unknown as { book: { goTo(n: number): void } }).book.goTo(2));
+  await expect(page.getByTestId('spread')).toHaveText('Page 2–3 / 12');
+  await page.waitForTimeout(900);
+  const box = (await page.locator('[data-bookturn-edge="after"]').boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height * 0.7];
+  // A click, or a drag along them, goes nowhere
+  await page.mouse.click(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + 60, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('spread')).toHaveText('Page 2–3 / 12');
+
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 400, y + 10, { steps: 12 });
+  await page.mouse.up();
+  await expect(page.getByTestId('spread')).toHaveText('Page 4–5 / 12');
+});
+
+test('touch: a drag that starts on what a page holds turns it', async ({ browser, browserName }) => {
+  // Touch events come through the Chrome DevTools protocol
+  test.skip(browserName !== 'chromium', 'CDP only');
+  const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 1000, height: 800 } });
+  const page = await context.newPage();
+  await page.goto('/vanilla.html');
+  await page.evaluate(() => (window as unknown as { book: { goTo(n: number): void } }).book.goTo(2));
+  await expect(page.locator('#spread')).toHaveText('Page 2–3 / 12');
+  await page.waitForTimeout(900);
+  // The pages are images: a finger on one is held by it (implicit capture) until the book takes
+  // the drag over, which used to read as a cancel and put the sheet back
+  const right = page.locator('[data-bookturn] img[alt="Page 3"]').filter({ visible: true }).first();
+  const box = (await right.boundingBox())!;
+  const cdp = await context.newCDPSession(page);
+  const touch = (type: 'touchEnd' | 'touchMove' | 'touchStart', x = 0, y = 0) =>
+    cdp.send('Input.dispatchTouchEvent', { touchPoints: type === 'touchEnd' ? [] : [{ x, y }], type });
+  const [x, y] = [box.x + box.width * 0.6, box.y + box.height / 2];
+  await expect.poll(() => page.evaluate(([px, py]) => document.elementFromPoint(px!, py!)?.tagName, [x, y])).toBe('IMG');
+  await touch('touchStart', x, y);
+  for (let step = 1; step <= 12; step += 1) {
+    await touch('touchMove', x - step * 25, y + step);
+    await page.waitForTimeout(16);
+  }
+  await touch('touchEnd');
+  await expect(page.locator('#spread')).toHaveText('Page 4–5 / 12');
+  await context.close();
 });
 
 test('bookmarks: tabs beside the book, added and taken off in the book', async ({ page }) => {
@@ -437,6 +479,138 @@ test('navButtons: each side of the book, the way it reads, off at the ends and w
   await page.evaluate(() => (window as unknown as { book: { setOptions(o: object): void } }).book.setOptions({ navButtons: false }));
   await expect(page.locator('[data-bookturn-nav]')).toHaveCount(0);
 });
+
+test('bookmarks: the name keeps its place on the tab while its sheet turns', async ({ page }) => {
+  await page.goto('/vanilla.html');
+  // Page 4 is on the back of a paper sheet; page 2 is on the back of the cover, a board
+  for (const [from, number] of [[2, 4], [1, 2]] as const) {
+    await page.evaluate(
+      ([start, mark]) => {
+        const { book } = window as unknown as { book: { goTo(n: number): void; setOptions(o: object): void } };
+        book.setOptions({ bookmarks: [{ label: 'Ab', page: mark }], duration: 0 });
+        book.goTo(start!);
+      },
+      [from, number],
+    );
+    await page.waitForTimeout(400);
+    // Where the name is on the tab, in the tab's own box: on the copy that turns with the sheet
+    // (as laid out, before its transform), and once it has landed
+    const place = (selector: string) =>
+      page.evaluate((query) => {
+        const tab = document.querySelector<HTMLElement>(query)!;
+        const text = tab.firstElementChild as HTMLElement;
+        return { left: text.offsetLeft, shown: getComputedStyle(tab).display !== 'none', top: text.offsetTop };
+      }, selector);
+    await page.evaluate(() => {
+      const { book } = window as unknown as { book: { next(): void; setOptions(o: object): void } };
+      book.setOptions({ duration: 1500 });
+      book.next();
+    });
+    const flap = `[data-bookturn-tab-flap="${number}"]`;
+    await expect(page.locator(flap)).toBeVisible();
+    const turning = await place(flap);
+    await expect(page.locator(flap)).toBeHidden({ timeout: 4000 });
+    const landed = await place(`[data-bookturn-tab="${number}"]`);
+    expect(Math.abs(turning.left - landed.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(turning.top - landed.top)).toBeLessThanOrEqual(1);
+  }
+});
+
+test('slider: shows where the book is, the book turns with it as it is dragged', async ({ page }) => {
+  await page.goto('/vanilla.html');
+  const spread = page.getByTestId('spread');
+  const slider = page.getByRole('slider', { name: 'Page' });
+  const tip = page.locator('[data-bookturn-slider-tip]');
+  await expect(slider).toHaveCount(0);
+  const before = (await page.getByRole('region', { name: /Flipbook/ }).boundingBox())!;
+  await page.locator('#slider').check();
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Page 1 of 12');
+  // Under the book, not over it
+  const surface = (await page.getByRole('region', { name: /Flipbook/ }).boundingBox())!;
+  const box = (await slider.boundingBox())!;
+  expect(surface.height).toBe(before.height - 44);
+  expect(box.y).toBeGreaterThanOrEqual(surface.y + surface.height - 1);
+  const y = box.y + box.height / 2;
+
+  // Dragging names the pages and turns the book as it goes (7 spreads: 0 to 6)
+  const entries = await page.evaluate(() => history.length);
+  await page.mouse.move(box.x + 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, y, { steps: 5 });
+  await expect(tip).toHaveText('Pages 6–7 of 12');
+  await expect(spread).toHaveText('Page 6–7 / 12');
+  // Back again without letting go: the book comes along, and comes to rest there
+  await page.mouse.move(box.x + box.width / 6, y, { steps: 5 });
+  await expect(spread).toHaveText('Page 2–3 / 12');
+  await page.waitForTimeout(1200);
+  await expect(page.locator('[data-bookturn] img[alt="Page 2"]')).toBeVisible();
+  await page.mouse.move(box.x + box.width / 2, y, { steps: 5 });
+  await page.mouse.up();
+  await expect(spread).toHaveText('Page 6–7 / 12');
+  await expect(tip).toBeHidden();
+  await page.waitForTimeout(1200);
+  // The thumb keeps to the pointer between spreads too, and settles on one when let go
+  const thumb = page.locator('[data-bookturn-slider-thumb]');
+  const off = async (x: number) => {
+    const at = (await thumb.boundingBox())!;
+    return Math.abs(at.x + at.width / 2 - x);
+  };
+  await page.mouse.down();
+  for (const along of [0.52, 0.54, 0.56]) {
+    await page.mouse.move(box.x + box.width * along, y);
+    await expect.poll(() => off(box.x + box.width * along)).toBeLessThan(1.5);
+  }
+  await page.mouse.up();
+  await expect.poll(() => off(box.x + box.width / 2)).toBeLessThan(1.5);
+  // The whole drag is one step back in the browser's history
+  await expect(page).toHaveURL(/#leaf=6$/);
+  expect(await page.evaluate(() => history.length)).toBe(entries + 1);
+
+  // It follows the book, and has keys of its own
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(slider).toHaveAttribute('aria-valuenow', '5');
+  await slider.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(spread).toHaveText('Page 6–7 / 12');
+  await page.keyboard.press('End');
+  await expect(spread).toHaveText('Page 12 / 12');
+
+  // Right to left: the end is on the left
+  await page.locator('#rtl').check();
+  await page.mouse.click(box.x + box.width - 2, y);
+  await expect(spread).toHaveText('Page 1 / 12');
+  await slider.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(spread).toHaveText('Page 2–3 / 12');
+
+  // One page at a time: a step a page
+  await page.evaluate(() => (window as unknown as { book: { setOptions(o: object): void } }).book.setOptions({ mode: 'single' }));
+  await expect(slider).toHaveAttribute('aria-valuemax', '12');
+
+  // Off: gone, and the book has its height back
+  await page.locator('#slider').uncheck();
+  await expect(slider).toHaveCount(0);
+  expect((await page.getByRole('region', { name: /Flipbook/ }).boundingBox())!.height).toBe(before.height);
+});
+
+for (const [name, url, toggle] of [
+  ['Vue', '/', '[name="slider"]'],
+  ['React', '/react.html', '[name="slider"]'],
+  ['<book-turn>', '/element.html', '#slider'],
+] as const) {
+  test(`slider through ${name}: turned on and off, turns the book`, async ({ page }) => {
+    await page.goto(url);
+    const slider = page.getByRole('slider', { name: 'Page' });
+    await page.locator(toggle).check();
+    await slider.focus();
+    await page.keyboard.press('Home');
+    await expect(slider).toHaveAttribute('aria-valuenow', '1');
+    await page.keyboard.press('ArrowRight');
+    await expect(slider).toHaveAttribute('aria-valuenow', '2');
+    await page.locator(toggle).uncheck();
+    await expect(slider).toHaveCount(0);
+  });
+}
 
 test('bookmarks: a tab goes over with its turning sheet, and away with a torn-out one', async ({ page }) => {
   await page.goto('/vanilla.html');

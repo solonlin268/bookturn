@@ -5,6 +5,7 @@ import {
   computed,
   onBeforeUnmount,
   onMounted,
+  onUpdated,
   ref,
   shallowRef,
   useSlots,
@@ -16,7 +17,7 @@ import type { PaperOption } from '../core/paper';
 import type { Bookmark, Flipbook, FlipbookOptions, FlipbookState, PageSource } from '../dom/flipbook';
 
 import { createLayout } from '../core/layout';
-import { createFlipbook } from '../dom/flipbook';
+import { createFlipbook, SLIDER_ROOM } from '../dom/flipbook';
 
 /**
  * Vue wrapper around `createFlipbook` (bookturn/dom), which does all the work. This component adds
@@ -32,6 +33,8 @@ import { createFlipbook } from '../dom/flipbook';
  *   wrapper ignores pointer events; give buttons `pointer-events: auto`.
  * - With `nav-buttons`, the `#prev` and `#next` slots draw what the built-in buttons show (their
  *   props: `{ disabled }`); see `navIcons` in bookturn/dom.
+ * - With `slider`, `#slider-thumb` draws its thumb and `#slider-tip` what shows beside it while it is
+ *   dragged (its props: `{ spread, total, label }`, `label` being the text shown otherwise).
  * - Pages are images (`pages` array) or anything else (`#page` slot, `pages` as a count).
  */
 const props = withDefaults(
@@ -62,7 +65,7 @@ const props = withDefaults(
     navLabels?: { next?: string; prev?: string };
     /** Accessible names of the bookmark controls */
     bookmarkLabels?: { add?: (page: string) => string; rename?: (page: string) => string };
-    /** Edges of the stacked pages beside the book, thick as the pages on each side; click to go there */
+    /** Edges of the stacked pages beside the book, thick as the pages on each side */
     pageEdges?: boolean;
     pageLabel?: (page: number) => string;
     /** Image sources, or the number of pages when they are rendered through the `#page` slot */
@@ -73,7 +76,11 @@ const props = withDefaults(
     pinch?: boolean;
     /** The book is above the fold: server-rendered page images load at high priority */
     priority?: boolean;
-    /** What screen readers announce when the book shows other pages */
+    /** A slider under the book, to see how far in you are and go anywhere */
+    slider?: boolean;
+    /** Accessible name of the slider */
+    sliderLabel?: string;
+    /** What screen readers announce when the book shows other pages; also shown by the slider */
     spreadLabel?: (spread: [number, number], total: number) => string;
     swipe?: boolean;
     /** Keep the page in the URL fragment (`#page=12`); a string names the key */
@@ -107,6 +114,8 @@ const props = withDefaults(
     paper: 'newspaper',
     pinch: true,
     priority: false,
+    slider: false,
+    sliderLabel: undefined,
     spreadLabel: undefined,
     swipe: true,
     syncUrl: false,
@@ -169,27 +178,45 @@ function renderPage(el: HTMLElement, number: number) {
 }
 
 /**
- * Where the `#prev` / `#next` slots render: an element of this component's own, handed to the book
- * as navIcons, which moves it into its button. Kept for the component's life, so the book sees the
+ * Where the `#prev` / `#next` and slider slots render: elements of this component's own, handed to
+ * the book, which moves them into place. Kept for the component's life, so the book sees the
  * same node on every update (and none on the server)
  */
-const navHosts =
+const hosts =
   typeof document === 'undefined'
     ? null
-    : { next: document.createElement('span'), prev: document.createElement('span') };
-for (const host of Object.values(navHosts ?? {})) host.style.display = 'contents';
+    : {
+        next: document.createElement('span'),
+        prev: document.createElement('span'),
+        thumb: document.createElement('span'),
+        tip: document.createElement('span'),
+      };
+for (const host of Object.values(hosts ?? {})) host.style.display = 'contents';
 /** The same object while the same slots are given: the book compares each entry by identity */
 let navIconsGiven: FlipbookOptions['navIcons'];
 function navIcons(): FlipbookOptions['navIcons'] {
-  const next = slots.next && navHosts ? navHosts.next : undefined;
-  const prev = slots.prev && navHosts ? navHosts.prev : undefined;
+  const next = slots.next && hosts ? hosts.next : undefined;
+  const prev = slots.prev && hosts ? hosts.prev : undefined;
   if (!next && !prev) return undefined;
   if (navIconsGiven?.next !== next || navIconsGiven?.prev !== prev) navIconsGiven = { next, prev };
   return navIconsGiven;
 }
 
+/** The spread the slider's tip is at, once the reader has dragged it */
+const tipAt = shallowRef<{ spread: [number, number]; total: number } | null>(null);
+function sliderTip(spread: [number, number], count: number) {
+  tipAt.value = { spread, total: count };
+  return hosts!.tip;
+}
+const slotted = () => ({
+  navIcons: navIcons(),
+  sliderThumb: slots['slider-thumb'] && hosts ? hosts.thumb : undefined,
+  sliderTip: slots['slider-tip'] ? sliderTip : undefined,
+});
+
 function options(): Omit<FlipbookOptions, `on${string}`> {
   return {
+    ...slotted(),
     aspectRatio: props.aspectRatio,
     autoplay: props.autoplay,
     bookmarks: bookmarks.value,
@@ -206,7 +233,6 @@ function options(): Omit<FlipbookOptions, `on${string}`> {
     maxZoom: props.maxZoom,
     mode: props.mode,
     navButtons: props.navButtons,
-    navIcons: navIcons(),
     navLabels: props.navLabels,
     bookmarkLabels: props.bookmarkLabels,
     pageEdges: props.pageEdges,
@@ -217,6 +243,8 @@ function options(): Omit<FlipbookOptions, `on${string}`> {
     pinch: props.pinch,
     priority: props.priority,
     renderPage: slots.page ? renderPage : undefined,
+    slider: props.slider,
+    sliderLabel: props.sliderLabel,
     spreadLabel: props.spreadLabel,
     swipe: props.swipe,
     syncUrl: props.syncUrl,
@@ -257,6 +285,14 @@ watch(
   () => options(),
   (value) => book?.setOptions(value),
 );
+// Slots that come and go (v-if) are not tracked by the watcher
+let slottedWas = slotted();
+onUpdated(() => {
+  const now = slotted();
+  const same = (Object.keys(now) as (keyof typeof now)[]).every((key) => now[key] === slottedWas[key]);
+  slottedWas = now;
+  if (!same) book?.setOptions(now);
+});
 watch(page, (value) => {
   if (!book || value === book.state.page) return;
   book.goTo(value);
@@ -313,6 +349,10 @@ defineSlots<{
   page?: (props: { page: number; zoomed: boolean }) => unknown;
   /** What the built-in "back" button shows (with nav-buttons), instead of its chevron */
   prev?: (props: { disabled: boolean }) => unknown;
+  /** What the slider's thumb shows (with slider), instead of its dot */
+  'slider-thumb'?: () => unknown;
+  /** What shows beside the thumb while it is dragged; `label` is the text shown otherwise */
+  'slider-tip'?: (props: { label: string; spread: [number, number]; total: number }) => unknown;
 }>();
 
 defineExpose({
@@ -352,6 +392,12 @@ function sourceOf(number: number) {
     : { alt: source.alt ?? props.pageLabel(number), src: source.src };
 }
 
+const tipLabel = computed(() => {
+  const at = tipAt.value;
+  const label = props.spreadLabel ?? instance.value?.options.spreadLabel;
+  return at?.total === total.value && label ? label(at.spread, at.total) : '';
+});
+
 const overlay: CSSProperties = { inset: '0', pointerEvents: 'none', position: 'absolute' };
 const fallbackPage = computed<CSSProperties>(() => ({
   height: '100%',
@@ -369,7 +415,7 @@ const fallbackPage = computed<CSSProperties>(() => ({
         alignItems: 'center',
         display: 'flex',
         flexDirection: direction === 'rtl' ? 'row-reverse' : 'row',
-        inset: '0',
+        inset: slider ? `0 0 ${SLIDER_ROOM}px` : '0',
         justifyContent: 'center',
         overflow: 'hidden',
         position: 'absolute',
@@ -398,12 +444,23 @@ const fallbackPage = computed<CSSProperties>(() => ({
     </Teleport>
 
     <!-- The built-in buttons' content, drawn in the nodes the book put in them -->
-    <template v-if="mounted && navHosts && navButtons">
-      <Teleport v-if="slots.prev" :to="navHosts.prev">
+    <template v-if="mounted && hosts && navButtons">
+      <Teleport v-if="slots.prev" :to="hosts.prev">
         <slot name="prev" :disabled="!state.canPrev" />
       </Teleport>
-      <Teleport v-if="slots.next" :to="navHosts.next">
+      <Teleport v-if="slots.next" :to="hosts.next">
         <slot name="next" :disabled="!state.canNext" />
+      </Teleport>
+    </template>
+
+    <!-- The slider's content, likewise -->
+    <template v-if="mounted && hosts && slider">
+      <Teleport v-if="slots['slider-thumb']" :to="hosts.thumb">
+        <slot name="slider-thumb" />
+      </Teleport>
+      <!-- Not for a spread of the book before, which this one may not have -->
+      <Teleport v-if="slots['slider-tip'] && tipAt?.total === total" :to="hosts.tip">
+        <slot name="slider-tip" v-bind="tipAt" :label="tipLabel" />
       </Teleport>
     </template>
 

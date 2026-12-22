@@ -43,6 +43,7 @@
           <label><input type="checkbox" id="hard-cover" checked /> Hard cover</label>
           <label><input type="checkbox" id="page-edges" checked /> Page edges</label>
           <label><input type="checkbox" id="nav-buttons" checked /> Turn buttons</label>
+          <label><input type="checkbox" id="slider" /> Slider</label>
           <label><input type="checkbox" id="thumbnails" checked /> Thumbnails</label>
           <label><input type="checkbox" id="edit-bookmarks" checked /> Edit bookmarks</label>
         </div>
@@ -96,6 +97,7 @@
       $('#tearable').addEventListener('change', (event) => book.setOptions({ tearable: event.target.checked }));
       $('#page-edges').addEventListener('change', (event) => book.setOptions({ pageEdges: event.target.checked }));
       $('#nav-buttons').addEventListener('change', (event) => book.setOptions({ navButtons: event.target.checked }));
+      $('#slider').addEventListener('change', (event) => book.setOptions({ slider: event.target.checked }));
       $('#thumbnails').addEventListener('change', (event) => ($('#strip').hidden = !event.target.checked));
       $('#hard-cover').addEventListener('change', (event) => book.setOptions({ hardCover: event.target.checked }));
       $('#rtl').addEventListener('change', (event) => book.setOptions({ direction: event.target.checked ? 'rtl' : 'ltr' }));

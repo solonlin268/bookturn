@@ -21,6 +21,8 @@ const rtl = ref(false);
 const hardCover = ref(true);
 const pageEdges = ref(true);
 const navButtons = ref(true);
+const slider = ref(false);
+const ownSlider = ref(false);
 const thumbnails = ref(true);
 const editBookmarks = ref(true);
 /** Unticked again by the book once the reader turns a page or it reaches the end */
@@ -76,6 +78,7 @@ function record(text: string) {
         :page-edges="pageEdges"
         :edit-bookmarks="editBookmarks"
         :nav-buttons="navButtons"
+        :slider="slider"
         :autoplay="autoplay && 3000"
         @playing-change="autoplay = $event"
         @flip-start="record(`flipStart ${$event.join('–')}`)"
@@ -98,6 +101,9 @@ function record(text: string) {
           </article>
         </template>
 
+        <!-- The slider with a thumb and tip of our own -->
+        <template v-if="ownSlider" #slider-thumb><b class="own-thumb">◆</b></template>
+        <template v-if="ownSlider" #slider-tip="{ spread: at, label }"><i class="own-tip">Vue {{ at[0] }}: {{ label }}</i></template>
         <!-- The built-in buttons with arrows of our own; drawn for left to right, the book mirrors them in rtl -->
         <template #prev>
           <svg class="nav-arrow" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
@@ -145,6 +151,8 @@ function record(text: string) {
         <label><input v-model="hardCover" type="checkbox" name="hard-cover" /> Hard cover</label>
         <label><input v-model="pageEdges" type="checkbox" name="page-edges" /> Page edges</label>
         <label><input v-model="navButtons" type="checkbox" name="nav-buttons" /> Turn buttons</label>
+        <label><input v-model="slider" type="checkbox" name="slider" /> Slider</label>
+        <label><input v-model="ownSlider" type="checkbox" name="own-slider" /> Own slider content</label>
         <label><input v-model="thumbnails" type="checkbox" name="thumbnails" /> Thumbnails</label>
         <label><input v-model="editBookmarks" type="checkbox" name="edit-bookmarks" /> Edit bookmarks</label>
         <label><input v-model="autoplay" type="checkbox" name="autoplay" /> Autoplay</label>

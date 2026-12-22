@@ -16,7 +16,7 @@ import type { Spread } from '../core/layout';
 import type { Bookmark, Flipbook as Book, FlipbookOptions, FlipbookState, PageSource } from '../dom/flipbook';
 
 import { createLayout } from '../core/layout';
-import { createFlipbook, samePages } from '../dom/flipbook';
+import { createFlipbook, samePages, SLIDER_ROOM } from '../dom/flipbook';
 
 type Options = Omit<FlipbookOptions, `on${string}`>;
 
@@ -79,6 +79,8 @@ type Passthrough = Omit<
   | 'page'
   | 'pages'
   | 'renderPage'
+  | 'sliderThumb'
+  | 'sliderTip'
   | 'zoom'
 >;
 
@@ -108,6 +110,13 @@ export interface FlipbookProps extends Passthrough {
   pages: number | PageSource[];
   /** Draw a page with React instead of an image */
   renderPage?: (page: number, context: { zoomed: boolean }) => ReactNode;
+  /** What the slider's thumb shows instead of its dot (with `slider`), rendered through a portal */
+  sliderThumb?: ReactNode;
+  /**
+   * What shows beside the slider's thumb while it is dragged, for the spread it is at: a chapter's
+   * name, a picture of the page. Nothing (null) shows the text of `spreadLabel`
+   */
+  sliderTip?: (spread: Spread, total: number) => ReactNode;
   style?: CSSProperties;
   /** Current zoom (controlled) */
   zoom?: number;
@@ -154,6 +163,9 @@ export const Flipbook = forwardRef<FlipbookControls | null, FlipbookProps>(funct
   const [mounts, setMounts] = useState<{ el: HTMLElement; id: number; page: number }[]>([]);
   const nextMountId = useRef(0);
 
+  /** The spread the slider's tip is at, once the reader has dragged it */
+  const [tipAt, setTipAt] = useState<null | { spread: Spread; total: number }>(null);
+
   // Stable function: the book compares renderPage by identity and redraws every page when it
   // changes, so it must not change on every render. (pageLabel is passed as is: a new one only
   // updates alt text.)
@@ -164,34 +176,41 @@ export const Flipbook = forwardRef<FlipbookControls | null, FlipbookProps>(funct
       setMounts((list) => [...list, { el, id, page }]);
       return () => setMounts((list) => list.filter((mount) => mount.id !== id));
     },
+    sliderTip: (spread: Spread, count: number) => {
+      const content = latest.current.sliderTip?.(spread, count);
+      setTipAt(given(content) ? { spread, total: count } : null);
+      return given(content) ? host('tip') : null;
+    },
   }).current;
 
   /**
-   * Where navIcons render: an element per button of this component's own, handed to the book,
-   * which moves it into the button. Made on first use (never on the server), kept for good, so the
+   * Where navIcons and the slider's content render: an element for each of this component's own,
+   * handed to the book, which moves it into place. Made on first use (never on the server), kept for good, so the
    * book sees the same nodes on every update
    */
-  const navHosts = useRef<{
+  const hosts = useRef<{
     given?: FlipbookOptions['navIcons'];
     next?: HTMLElement;
     prev?: HTMLElement;
+    thumb?: HTMLElement;
+    tip?: HTMLElement;
   }>({}).current;
-  const navHost = (direction: 'next' | 'prev') => {
-    if (!navHosts[direction]) {
-      const host = document.createElement('span');
-      host.style.display = 'contents';
-      navHosts[direction] = host;
+  const host = (place: 'next' | 'prev' | 'thumb' | 'tip') => {
+    if (!hosts[place]) {
+      const el = document.createElement('span');
+      el.style.display = 'contents';
+      hosts[place] = el;
     }
-    return navHosts[direction];
+    return hosts[place];
   };
   const given = (node: ReactNode) => node !== undefined && node !== null && typeof node !== 'boolean';
   /** The same object while the same icons are given: the book compares each entry by identity */
   const navIcons = (icons: FlipbookProps['navIcons']): FlipbookOptions['navIcons'] => {
-    const next = given(icons?.next) ? navHost('next') : undefined;
-    const prev = given(icons?.prev) ? navHost('prev') : undefined;
+    const next = given(icons?.next) ? host('next') : undefined;
+    const prev = given(icons?.prev) ? host('prev') : undefined;
     if (!next && !prev) return undefined;
-    if (navHosts.given?.next !== next || navHosts.given?.prev !== prev) navHosts.given = { next, prev };
-    return navHosts.given;
+    if (hosts.given?.next !== next || hosts.given?.prev !== prev) hosts.given = { next, prev };
+    return hosts.given;
   };
 
   const options = (): Options => {
@@ -212,6 +231,8 @@ export const Flipbook = forwardRef<FlipbookControls | null, FlipbookProps>(funct
       navIcons: icons,
       page: _page,
       renderPage,
+      sliderThumb,
+      sliderTip,
       style: _style,
       zoom: _zoom,
       ...rest
@@ -221,6 +242,8 @@ export const Flipbook = forwardRef<FlipbookControls | null, FlipbookProps>(funct
       fullscreenTarget: rest.fullscreenTarget ?? rootRef.current,
       navIcons: navIcons(icons),
       renderPage: renderPage ? stable.renderPage : undefined,
+      sliderThumb: given(sliderThumb) ? host('thumb') : undefined,
+      sliderTip: sliderTip ? stable.sliderTip : undefined,
     };
   };
 
@@ -329,7 +352,7 @@ export const Flipbook = forwardRef<FlipbookControls | null, FlipbookProps>(funct
           display: 'flex',
           // An 'rtl' book has its first page on the right of the spread
           flexDirection: props.direction === 'rtl' ? 'row-reverse' : 'row',
-          inset: 0,
+          inset: props.slider ? `0 0 ${SLIDER_ROOM}px` : 0,
           justifyContent: 'center',
           overflow: 'hidden',
           position: 'absolute',
@@ -382,9 +405,16 @@ export const Flipbook = forwardRef<FlipbookControls | null, FlipbookProps>(funct
     ...(['prev', 'next'] as const).map((direction) => {
       const icon = props.navIcons?.[direction];
       return mounted && props.navButtons && given(icon)
-        ? createPortal(createElement(Fragment, null, icon), navHost(direction), `nav-${direction}`)
+        ? createPortal(createElement(Fragment, null, icon), host(direction), `nav-${direction}`)
         : null;
     }),
+    mounted && props.slider && given(props.sliderThumb)
+      ? createPortal(createElement(Fragment, null, props.sliderThumb), host('thumb'), 'slider-thumb')
+      : null,
+    // Not for a spread of the book before, which this one may not have
+    mounted && props.slider && props.sliderTip && tipAt?.total === total
+      ? createPortal(createElement(Fragment, null, props.sliderTip(tipAt.spread, tipAt.total)), host('tip'), 'slider-tip')
+      : null,
     props.children === undefined || props.children === null
       ? null
       : createElement(

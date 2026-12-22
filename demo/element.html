@@ -36,6 +36,7 @@
           <label><input type="checkbox" id="page-edges" checked /> Page edges</label>
           <label><input type="checkbox" id="edit-bookmarks" checked /> Edit bookmarks</label>
           <label><input type="checkbox" id="nav-buttons" checked /> Turn buttons</label>
+          <label><input type="checkbox" id="slider" /> Slider</label>
           <label><input type="checkbox" id="thumbnails" checked /> Thumbnails</label>
         </div>
         <div class="status"><span id="spread" data-testid="spread"></span></div>
@@ -70,6 +71,9 @@
       );
       document.querySelector('#nav-buttons').addEventListener('change', (event) =>
         event.target.checked ? element.setAttribute('nav-buttons', '') : element.removeAttribute('nav-buttons'),
+      );
+      document.querySelector('#slider').addEventListener('change', (event) =>
+        event.target.checked ? element.setAttribute('slider', '') : element.removeAttribute('slider'),
       );
       document.querySelector('#thumbnails').addEventListener('change', (event) =>
         (document.querySelector('book-turn-thumbnails').hidden = !event.target.checked),
