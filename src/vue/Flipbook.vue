@@ -40,6 +40,8 @@ import { createFlipbook, SLIDER_ROOM } from '../dom/flipbook';
 const props = withDefaults(
   defineProps<{
     aspectRatio?: number;
+    /** An image of another shape than the page: 'contain' (whole, with margins) or 'cover' (cropped) */
+    imageFit?: 'contain' | 'cover';
     /** Turn the pages by themselves, every so many ms (true: 4000); the reader turning stops it */
     autoplay?: boolean | number;
     corners?: boolean;
@@ -85,6 +87,8 @@ const props = withDefaults(
     swipe?: boolean;
     /** Keep the page in the URL fragment (`#page=12`); a string names the key */
     syncUrl?: boolean | string;
+    /** With `tearable`: shaking a torn-out sheet crumples it into a ball. On unless false */
+    crumple?: boolean;
     /** Pull a half-turned sheet further than paper reaches to tear it out */
     tearable?: boolean;
     wheel?: boolean;
@@ -92,6 +96,7 @@ const props = withDefaults(
   }>(),
   {
     aspectRatio: 1 / Math.SQRT2,
+    imageFit: 'contain',
     autoplay: false,
     corners: true,
     cover: true,
@@ -119,6 +124,7 @@ const props = withDefaults(
     spreadLabel: undefined,
     swipe: true,
     syncUrl: false,
+    crumple: true,
     tearable: false,
     wheel: true,
     zoomStep: 0.5,
@@ -218,6 +224,7 @@ function options(): Omit<FlipbookOptions, `on${string}`> {
   return {
     ...slotted(),
     aspectRatio: props.aspectRatio,
+    imageFit: props.imageFit,
     autoplay: props.autoplay,
     bookmarks: bookmarks.value,
     corners: props.corners,
@@ -248,6 +255,7 @@ function options(): Omit<FlipbookOptions, `on${string}`> {
     spreadLabel: props.spreadLabel,
     swipe: props.swipe,
     syncUrl: props.syncUrl,
+    crumple: props.crumple,
     tearable: props.tearable,
     wheel: props.wheel,
     zoomStep: props.zoomStep,
@@ -434,7 +442,7 @@ const fallbackPage = computed<CSSProperties>(() => ({
           :alt="sourceOf(number)!.alt"
           :loading="priority ? 'eager' : 'lazy'"
           :fetchpriority="priority ? 'high' : undefined"
-          :style="{ ...fallbackPage, objectFit: 'contain', width: 'auto' }"
+          :style="{ ...fallbackPage, aspectRatio: String(aspectRatio), objectFit: imageFit, width: 'auto' }"
         />
       </template>
     </div>

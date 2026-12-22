@@ -79,6 +79,7 @@ test('slider content (vanilla): thumb and tip, replaced and given back', async (
 for (const [name, path] of [
   ['Vue', '/'],
   ['React', '/react.html'],
+  ['Angular', '/angular.html'],
 ] as const) {
   test(`slider content (${name}): rendered into the slider, switched on and off`, async ({ page }) => {
     const errors: string[] = [];

@@ -119,11 +119,11 @@ export const features: Feature[] = [
     id: 'tear',
     title: t('Tear a page out', '把一頁撕下來', '把一页撕下来'),
     body: t(
-      'Pull a page too far and it comes away from the spine. Turn back and it’s whole again.',
-      '把書頁拉過頭，它就會從書背上脫落。往回翻，又完好如初。',
-      '把书页拉过头，它就会从书脊上脱落。往回翻，又完好如初。',
+      'Pull a page too far and it comes away from the spine. Shake it and it crumples into a ball. Turn back and it’s whole again.',
+      '把書頁拉過頭，它就會從書背上脫落；拿著搖一搖，還會揉成一團。往回翻，又完好如初。',
+      '把书页拉过头，它就会从书脊上脱落；拿着摇一摇，还会揉成一团。往回翻，又完好如初。',
     ),
-    hint: t('Grab a page and pull it well past the spine', '抓住一頁，用力拉過書背', '抓住一页，使劲拉过书脊'),
+    hint: t('Pull a page well past the spine, then shake it before you let go', '抓住一頁用力拉過書背，先別放手，來回搖一搖', '抓住一页使劲拉过书脊，先别松手，来回摇一摇'),
     demo: { options: { tearable: true } },
   },
   {
@@ -236,14 +236,14 @@ export const features: Feature[] = [
 /** The quieter list under the grid: things that matter, but need no demo */
 export const extras: { title: Text; body: Text; draft?: boolean }[] = [
   { title: t('Just the DOM', '純 DOM', '纯 DOM'), body: t(
-    'No canvas, no WebGL: clip-path and 2D transforms. Pages are images or your own HTML.',
-    '不用 canvas、不用 WebGL，只靠 clip-path 和 2D transform。頁面可以是圖片，也可以是你自己的 HTML。',
-    '不用 canvas、不用 WebGL，只靠 clip-path 和 2D transform。页面可以是图片，也可以是你自己的 HTML。',
+    'Pages are images or your own HTML, turned with clip-path and 2D transforms. Images of mixed shapes are fitted whole or cropped, as you choose.',
+    '頁面可以是圖片，也可以是你自己的 HTML，翻頁只靠 clip-path 和 2D transform。圖片比例不一也沒關係，要完整顯示或填滿裁切都行。',
+    '页面可以是图片，也可以是你自己的 HTML，翻页只靠 clip-path 和 2D transform。图片比例不一也没关系，要完整显示或填满裁切都行。',
   ) },
   { title: t('Any framework', '不挑框架', '不挑框架'), body: t(
-    'One engine, thin wrappers for React and Vue, and a custom element for everything else.',
-    '同一個引擎，React、Vue 各有輕量封裝，其他環境用 Custom Element。',
-    '同一个引擎，React、Vue 各有轻量封装，其他环境用 Custom Element。',
+    'One engine, thin wrappers for React, Vue and Angular, and a custom element for everything else.',
+    '同一個引擎，React、Vue、Angular 各有輕量封裝，其他環境用 Custom Element。',
+    '同一个引擎，React、Vue、Angular 各有轻量封装，其他环境用 Custom Element。',
   ) },
   { title: t('Accessible', '無障礙', '无障碍'), body: t(
     'Keyboard turning, page numbers read out to screen readers, and reduced motion respected.',

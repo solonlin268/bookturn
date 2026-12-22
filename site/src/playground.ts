@@ -10,6 +10,7 @@ import { type Changed, frameworks } from './content/snippets';
 import { runtime } from './content/ui';
 import { highlight } from './highlight';
 import { pageLocale } from './i18n';
+import { commonRatio } from './ratio';
 import { $, tablist } from './ui';
 
 type Values = Record<string, boolean | number | string>;
@@ -56,12 +57,21 @@ export function setUpPlayground() {
     return { ...(values as Partial<FlipbookOptions>), fullscreenTarget: stage, onPlayingChange };
   };
 
+  /** The visitor's own images bring their own thumbnails and options; the sample book's are drawn */
+  let sampleInStage = true;
+  const showSample = (sample: boolean) => {
+    sampleInStage = sample;
+    for (const control of form.querySelectorAll<HTMLElement>('[data-own-images]')) control.hidden = sample;
+    writeCode();
+  };
+
   // ── Code ──
   let framework = frameworks[0]!;
   const writeCode = () => {
     const values = read();
     const changed: Changed = controls
       .filter((control) => values[control.key] !== control.libraryDefault)
+      .filter((control) => !(control.type === 'choice' && control.ownImages && sampleInStage))
       .map((control) => [control.key, values[control.key]!]);
     const code = framework.code(changed);
     output.innerHTML = highlight(code);
@@ -100,8 +110,6 @@ export function setUpPlayground() {
   // ── Thumbnails: a strip under the book, linked to whichever book is in the stage ──
   const strip = $('.playground-thumbnails', stage);
   let thumbnails: null | Thumbnails = null;
-  /** The visitor's own images bring their own thumbnails; the sample book's are drawn */
-  let sampleInStage = true;
   const updateThumbnails = () => {
     thumbnails?.destroy();
     thumbnails = null;
@@ -160,12 +168,12 @@ export function setUpPlayground() {
     if (!pdf && !images.length) return say(runtime.notAFile[locale]);
     try {
       const next = pdf ? await renderPdf(pdf, say) : images.map((file) => URL.createObjectURL(file));
-      const ratio = await aspectRatio(next[0]!);
+      const ratio = await pageRatio(next);
       // Dropped on the book in fullscreen: the new book starts out of it
       if (book.state.isFullscreen) await book.exitFullscreen();
       release();
       urls = next;
-      sampleInStage = false;
+      showSample(false);
       replaceBook(() => mountImages(container, urls, ratio, bookOptions()));
       say(runtime.loaded[locale](urls.length, pdf ? pdf.name : runtime.images[locale](images.length)));
       if (sample) sample.hidden = false;
@@ -180,7 +188,7 @@ export function setUpPlayground() {
   });
   sample?.addEventListener('click', () => {
     release();
-    sampleInStage = true;
+    showSample(true);
     replaceBook(() => mountPlayground(container, bookOptions()));
     sample.hidden = true;
     say(defaultStatus);
@@ -200,14 +208,19 @@ export function setUpPlayground() {
   });
 }
 
-/** Page width / height of the first page, so the book takes the shape of the visitor's pages */
-function aspectRatio(src: string) {
-  return new Promise<number>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image.naturalWidth / image.naturalHeight);
-    image.onerror = reject;
-    image.src = src;
-  });
+/** Page width / height: the shape most of the visitor's pages have. Fails if none of them opens */
+async function pageRatio(urls: string[]) {
+  const ratioOf = (src: string) =>
+    new Promise<null | number>((resolve) => {
+      const image = new Image();
+      image.onload = () => resolve(image.naturalWidth / image.naturalHeight || null);
+      image.onerror = () => resolve(null);
+      image.src = src;
+    });
+  const ratios = await Promise.all(urls.map(ratioOf));
+  const ratio = commonRatio(ratios.filter((value) => value !== null));
+  if (!ratio) throw new Error('No image could be opened');
+  return ratio;
 }
 
 /** Draw each page of a PDF into a JPEG; pdf.js is only loaded when someone drops a PDF */

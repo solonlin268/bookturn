@@ -1,23 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
-import { LOCALE_INFO, LOCALES, localeFromPath } from './src/i18n';
+import { LOCALE_INFO, LOCALES } from './src/i18n';
+import { PAGES, pagePath, ROUTES, routeFromPath } from './src/pages';
 import { site } from './src/content/site';
 import { escape, slots, values } from './src/render';
 
 const root = import.meta.dirname;
-const template = resolve(root, 'index.html');
 const pkg = JSON.parse(readFileSync(resolve(root, '../package.json'), 'utf8')) as { version: string };
 
-/** Every language but English is a page in its own folder, built from the same index.html */
-const translated = LOCALES.filter((locale) => locale !== 'en');
-const pageFile = (locale: (typeof translated)[number]) => resolve(root, `.${LOCALE_INFO[locale].path}index.html`);
-const isTranslatedPage = (id: string) => translated.some((locale) => pageFile(locale) === id);
+/** Every address but the home page in English is built from a template that lives elsewhere */
+const pageFile = (path: string) => resolve(root, `.${path}index.html`);
+const generated = new Map(
+  ROUTES.filter((route) => route.path !== '/').map((route) => [pageFile(route.path), resolve(root, route.template)]),
+);
 
 /**
- * Fills index.html from src/content, once per language: <!--@slot--> with rendered sections,
- * {{key}} with brand values and the page's own words. The pages for other languages don't exist
- * on disk: the build reads index.html for them, and the dev server serves them at /zh-hant/ etc.
+ * Fills the templates (src/pages.ts) from src/content, once per language: <!--@slot--> with
+ * rendered sections, {{key}} with brand values and the page's own words. All but the English home
+ * page don't exist on disk: the build reads their template, and the dev server serves them at
+ * their addresses, /zh-hant/ etc.
  * The content files are imported by this config, so Vite restarts the dev server when they change.
  */
 function content(): Plugin {
@@ -27,22 +29,21 @@ function content(): Plugin {
       build: {
         rollupOptions: {
           input: {
-            main: template,
-            ...Object.fromEntries(translated.map((locale) => [locale, pageFile(locale)])),
+            ...Object.fromEntries(ROUTES.map((route) => [`${route.id}-${route.locale}`, pageFile(route.path)])),
             // Cloudflare Pages serves it, with status 404, for any address that isn't a page
             notFound: resolve(root, '404.html'),
           },
         },
       },
     }),
-    resolveId: (id) => (isTranslatedPage(id) ? id : undefined),
-    load: (id) => (isTranslatedPage(id) ? readFileSync(template, 'utf8') : undefined),
+    resolveId: (id) => (generated.has(id) ? id : undefined),
+    load: (id) => (generated.has(id) ? readFileSync(generated.get(id)!, 'utf8') : undefined),
     configureServer(server) {
       server.middlewares.use(async (request, response, next) => {
         const url = request.url ?? '/';
         const path = url.split('?')[0]!;
-        const locale = localeFromPath(path);
-        if (locale === 'en' || !/^\/[\w-]+\/(index\.html)?$/.test(path)) return next();
+        const template = generated.get(pageFile(path.replace(/index\.html$/, '')));
+        if (!template) return next();
         try {
           const html = await server.transformIndexHtml(path, readFileSync(template, 'utf8'), request.originalUrl);
           response.setHeader('Content-Type', 'text/html');
@@ -55,13 +56,13 @@ function content(): Plugin {
     // For search engines: every language's page, each listing the others, and where to find them
     generateBundle() {
       const today = new Date().toISOString().slice(0, 10);
-      const links = LOCALES.map(
-        (locale) =>
-          `    <xhtml:link rel="alternate" hreflang="${LOCALE_INFO[locale].lang}" href="${site.url}${LOCALE_INFO[locale].path}"/>`,
-      ).join('\n');
-      const urls = LOCALES.map(
-        (locale) =>
-          `  <url>\n    <loc>${site.url}${LOCALE_INFO[locale].path}</loc>\n    <lastmod>${today}</lastmod>\n${links}\n  </url>`,
+      const links = (id: (typeof PAGES)[number]['id']) =>
+        LOCALES.map(
+          (locale) =>
+            `    <xhtml:link rel="alternate" hreflang="${LOCALE_INFO[locale].lang}" href="${site.url}${pagePath(id, locale)}"/>`,
+        ).join('\n');
+      const urls = ROUTES.map(
+        (route) => `  <url>\n    <loc>${site.url}${route.path}</loc>\n    <lastmod>${today}</lastmod>\n${links(route.id)}\n  </url>`,
       ).join('\n');
       this.emitFile({
         type: 'asset',
@@ -73,11 +74,12 @@ function content(): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler(html, context) {
-        const locale = localeFromPath(context.path);
-        const sections = slots(locale, pkg.version);
-        const words = values(pkg.version, locale);
-        return html
-          .replace(/<!--@(\w+)-->/g, (match, key: string) => sections[key] ?? match)
+        const { id, locale } = routeFromPath(context.path);
+        const sections = slots(locale, pkg.version, id);
+        const words = values(pkg.version, locale, id);
+        const fill = (text: string) => text.replace(/<!--@(\w+)-->/g, (match, key: string) => sections[key] ?? match);
+        // Twice: the shared header and footer have slots of their own
+        return fill(fill(html))
           .replace(/\{\{(\w+)\}\}/g, (match, key: string) => (key in words ? escape(words[key]!) : match));
       },
     },

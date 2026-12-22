@@ -15,6 +15,7 @@ import {
   unionPath,
 } from './geometry';
 import { newspaper } from './paper';
+import type { Crumpled, CrumpleDetail } from './crumple';
 import type { Piece } from './tear';
 import {
   centroidOf,
@@ -30,6 +31,18 @@ import {
   tearLine,
 } from './tear';
 
+import {
+  createCrumple,
+  cutSheet,
+  drawCrumpled,
+  flyBall,
+  isBall,
+  pressCrumple,
+  shakeSheet,
+  throwPiece,
+} from './crumple';
+
+export type { Crumpled, Facet } from './crumple';
 export type { Piece } from './tear';
 
 /**
@@ -249,6 +262,8 @@ export interface Turning {
 }
 
 export interface Scene {
+  /** A torn-out sheet being crumpled: drawn instead of its pages, which are in `layers`, hidden */
+  crumpled: Crumpled | null;
   layers: Layer[];
   marks: Mark[];
   shades: Shade[];
@@ -273,6 +288,8 @@ export interface Scheduler {
 }
 
 export interface EngineOptions {
+  /** Shaking a torn-out sheet (see `tearable`) crumples it into a ball, thrown when let go. How finely it is cut up */
+  crumple?: CrumpleDetail | false;
   /** Play animations. Turn off for reduced motion or when clip-path is unsupported */
   animated?: boolean;
   /** Full-turn duration in ms */
@@ -389,6 +406,7 @@ export class FlipEngine {
   shown: number;
   size: null | Size;
   tearable: boolean;
+  crumple: CrumpleDetail | false;
   /** See EngineOptions.hard */
   hard: ((page: number) => boolean) | null;
   /** A page torn out of the spread on show; cleared when the book turns again */
@@ -432,6 +450,7 @@ export class FlipEngine {
     this.scheduler = options.scheduler ?? defaultScheduler;
     this.shown = this.layout.spreadOf(options.start ?? 1)[0];
     this.tearable = options.tearable ?? false;
+    this.crumple = options.crumple ?? false;
     this.hard = options.hard ?? null;
   }
 
@@ -461,7 +480,7 @@ export class FlipEngine {
    * jumps to its end; a new layout also needs `jump()` to the current page afterwards.
    */
   configure(
-    changes: Partial<Pick<EngineOptions, 'animated' | 'duration' | 'hard' | 'layout' | 'paper' | 'size' | 'tearable'>>,
+    changes: Partial<Pick<EngineOptions, 'animated' | 'crumple' | 'duration' | 'hard' | 'layout' | 'paper' | 'size' | 'tearable'>>,
   ) {
     if (changes.layout !== undefined || changes.size !== undefined) this.settle();
     if (changes.layout !== undefined) this.layout = changes.layout;
@@ -470,6 +489,7 @@ export class FlipEngine {
     if (changes.duration !== undefined) this.duration = changes.duration;
     if (changes.paper !== undefined) this.paper = changes.paper;
     if (changes.tearable !== undefined) this.tearable = changes.tearable;
+    if (changes.crumple !== undefined) this.crumple = changes.crumple;
     if ('hard' in changes) {
       // A sheet in the air can't change from paper to board mid-turn (a crack or a torn-off piece
       // has no board equivalent): let it finish first
@@ -733,6 +753,7 @@ export class FlipEngine {
     const flight = this.riffle;
     const sheets = flight ? flight.sheets : this.motion ? [this.motion] : [];
     const shades: Shade[] = [];
+    let crumpled: Crumpled | null = null;
 
     const first = sheets[0];
     const last = sheets.at(-1);
@@ -786,6 +807,7 @@ export class FlipEngine {
       const distance = Math.hypot(dx, dy);
       const progress = this.progressOf(current);
       const piece = current.piece;
+      const ball = piece?.crumple && piece.crumple.amount > 0.004 ? piece.crumple : null;
 
       if (distance < 0.5) {
         // Not folded yet: the whole front, the back hidden
@@ -808,7 +830,8 @@ export class FlipEngine {
           front: current.front,
           frontZ,
           flapZ,
-          opacity: piece?.opacity,
+          // What is stuck to the sheet goes out of sight as it is crumpled
+          opacity: piece ? piece.opacity * (ball ? 1 - smoothstep(ball.amount * 4) : 1) : undefined,
           reveals: piece ? current.under[current.side] : undefined,
           side: current.side,
         };
@@ -853,7 +876,7 @@ export class FlipEngine {
       if (current.front !== null) {
         add(current.front, frontZ, {
           clip: polygon(remaining, frontX),
-          hidden: remaining.length < 3,
+          hidden: remaining.length < 3 || !!ball,
           opacity,
           transform: carry ? placeAt(carry, frontX) : undefined,
         });
@@ -874,6 +897,7 @@ export class FlipEngine {
         ),
         ghost: current.front,
         ghostShare: clamp(Math.sin(Math.PI * progress) * 1.5, 0, 1),
+        hidden: !!ball,
         key: current.back === null ? `blank-${current.to}` : undefined,
         opacity,
         transform: carry ? placeAt(carry, backX, back) : matrix(...back),
@@ -898,7 +922,7 @@ export class FlipEngine {
           // edge. It stays once the sheet has fallen away, until the book turns again (see Torn)
           marks.push(...this.stubMarks({ edge: this.share(tear), seed, side: current.side }, frontZ - 2, 'new'));
           // The torn edge of the sheet itself: a pale rim of loose fibres
-          onSheet(`rim-${current.to}`, edgeBand(tear, width, seed, width * 0.006, 1), this.rim(), 0.9 * piece.opacity);
+          if (!ball) onSheet(`rim-${current.to}`, edgeBand(tear, width, seed, width * 0.006, 1), this.rim(), 0.9 * piece.opacity);
         } else {
           // Paper tears out of its plane: the side being pulled rides up over the strip still in
           // the spine rather than parting from it, so no gap opens. What shows from above is the
@@ -924,6 +948,19 @@ export class FlipEngine {
             0.95,
           );
         }
+      }
+
+      if (piece && ball) {
+        ball.mesh ??= cutSheet(current.front ?? current.to, this.size!, current.side, this.tearLine(current), sideOf, reflect, this.crumple || 'fine');
+        crumpled = {
+          ...drawCrumpled(piece, ball, this.size!),
+          back: current.back,
+          front: current.front,
+          key: `${current.from}-${current.to}`,
+          opacity: piece.opacity,
+          z: flapZ,
+        };
+        return;
       }
 
       // Shading: two gradient strips along the fold, one on the flap and one on the revealed page.
@@ -1002,7 +1039,7 @@ export class FlipEngine {
       addHidden(this.neighbour('prev', settled));
     }
 
-    return { layers, marks, shades, shift: this.shift(), turning };
+    return { crumpled, layers, marks, shades, shift: this.shift(), turning };
   }
 
   /** Current horizontal offset of the book in px, interpolated while turning */
@@ -1113,16 +1150,47 @@ export class FlipEngine {
     return linear >= 1;
   }
 
+  /** A torn-out sheet is let go: a sheet drifts down, a ball is thrown */
+  private letGo(current: Motion, piece: Piece, now: number) {
+    const crumple = piece.crumple;
+    const ball = !!crumple?.mesh && isBall(crumple);
+    if (crumple?.mesh) piece.centroid = { ...crumple.centre };
+    const { velocity } = piece;
+    releasePiece(piece, now, this.size!);
+    if (!ball) return;
+    // Heavier for its size than a sheet: the air doesn't take the speed out of it
+    piece.velocity = { ...velocity };
+    throwPiece(piece, crumple, this.size!, current.side);
+  }
+
   /** Move a torn-out sheet: after the finger while held, then falling. Returns whether it is gone */
   private advancePiece(current: Motion, piece: Piece, now: number, elapsed: number) {
     const size = this.size!;
     if (current.follow) {
       holdPiece(piece, current.follow, elapsed, size);
+      if (this.crumple) {
+        const crumple = (piece.crumple ??= createCrumple());
+        shakeSheet(crumple, current.follow, now, size);
+        pressCrumple(crumple, elapsed);
+        // It gathers into the hand
+        const gathered = smoothstep(crumple.amount);
+        crumple.centre = {
+          x: piece.centroid.x + (piece.anchor.x - piece.centroid.x) * gathered,
+          y: piece.centroid.y + (piece.anchor.y - piece.centroid.y) * gathered,
+        };
+      }
       return false;
+    }
+    const crumple = piece.crumple;
+    if (crumple && isBall(crumple)) {
+      pressCrumple(crumple, elapsed, 90);
+      return flyBall(piece, crumple, now, elapsed);
     }
     // Thin paper floats down for longer
     const flight = Math.max(this.duration * 1.4 * this.paper.landing, 700);
     const gone = fallPiece(piece, now, elapsed, size, flight);
+    // Wrinkled but not a ball: it keeps the shape it was left in
+    if (crumple?.mesh) return gone;
     // The fold springs partly open: the held point moves back towards where it lies flat
     current.p = {
       x: current.rest.x + (piece.grip.x - current.rest.x) * piece.fold,
@@ -1571,7 +1639,7 @@ export class FlipEngine {
     this.cornerDrag = null;
     if (current?.piece) {
       // Let go of a torn-out sheet: it falls away. The turn was already reported when it tore.
-      if (current.follow && this.size) releasePiece(current.piece, this.scheduler.now(), this.size);
+      if (current.follow && this.size) this.letGo(current, current.piece, this.scheduler.now());
       current.follow = null;
       return null;
     }
@@ -1658,7 +1726,7 @@ export class FlipEngine {
       // Held by nothing (the release was lost, or the drag was cut short): let it fall
       if (current.follow && !this.holding(current)) {
         current.follow = null;
-        releasePiece(current.piece, now, this.size);
+        this.letGo(current, current.piece, now);
       }
       if (this.advancePiece(current, current.piece, now, elapsed)) return this.finish();
     } else if (current.tween) {

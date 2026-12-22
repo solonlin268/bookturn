@@ -134,4 +134,35 @@ const pages = ['/p1.jpg', '/p2.jpg', '/p3.jpg'];${thumbnails ? '\nconst book = r
 </template>`;
     },
   },
+  {
+    id: 'angular',
+    label: 'Angular',
+    lang: 'tsx',
+    code: (changed) => {
+      const { options, thumbnails } = split(changed);
+      const attributes = [
+        ...(thumbnails ? ['#book'] : []),
+        '[pages]="pages"',
+        ...options.map(([key, value]) =>
+          value === true ? key : typeof value === 'string' ? `${key}="${value}"` : `[${key}]="${value}"`,
+        ),
+      ];
+      const names = thumbnails ? 'Flipbook, FlipbookThumbnails' : 'Flipbook';
+      return `import { Component } from '@angular/core';
+import { ${names} } from 'bookturn/angular';
+
+@Component({
+  selector: 'app-reader',
+  imports: [${names}],
+  template: \`
+    <div style="height: 600px">
+      ${props('<bookturn-flipbook', attributes, ' />', '      ')}
+    </div>${thumbnails ? '\n    <bookturn-thumbnails [book]="book" />' : ''}
+  \`,
+})
+export class Reader {
+  pages = ['/p1.jpg', '/p2.jpg', '/p3.jpg'];
+}`;
+    },
+  },
 ];

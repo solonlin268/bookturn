@@ -1,5 +1,5 @@
 /**
- * A small syntax highlighter for the four snippets the site shows (JS, TSX, HTML, Vue). It only
+ * A small syntax highlighter for the snippets the site shows (JS, TSX, HTML, Vue). It only
  * needs to tell strings, keywords, tags, attributes, numbers and comments apart, so a single
  * tokenising regex is enough, and the site doesn't ship a full highlighter for it.
  */
@@ -9,7 +9,7 @@ const TOKENS = new RegExp(
     String.raw`(?<string>'[^'\n]*'|"[^"\n]*"|\x60[^\x60]*\x60)`,
     String.raw`(?<tag><\/?[A-Za-z][\w-]*)`,
     String.raw`(?<attr>[:@]?[A-Za-z][\w-]*(?==))`,
-    String.raw`(?<keyword>\b(?:import|from|export|const|let|function|return|true|false|setup|lang)\b)`,
+    String.raw`(?<keyword>\b(?:import|from|export|const|let|function|return|new|true|false|setup|lang)\b)`,
     String.raw`(?<number>\b\d+(?:\.\d+)?\b)`,
   ].join('|'),
   'g',

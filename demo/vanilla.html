@@ -16,6 +16,7 @@
         <nav class="tabs" aria-label="Demos">
           <a href="./index.html">Vue</a>
           <a href="./react.html">React</a>
+          <a href="./angular.html">Angular</a>
           <a href="./vanilla.html" aria-current="page">JavaScript</a>
           <a href="./element.html">Web Component</a>
         </nav>
@@ -39,6 +40,7 @@
         <div class="group">
           <label>Paper <select id="paper" name="paper"><option value="newspaper">Newspaper</option><option value="book">Book</option><option value="magazine" selected>Magazine</option><option value="cardstock">Cardstock</option><option value="bible">Bible paper</option></select></label>
           <label><input type="checkbox" id="tearable" checked /> Tearable</label>
+          <label><input type="checkbox" id="crumple" checked /> Crumple (shake a torn page)</label>
           <label><input type="checkbox" id="rtl" /> Right to left</label>
           <label><input type="checkbox" id="hard-cover" checked /> Hard cover</label>
           <label><input type="checkbox" id="page-edges" checked /> Page edges</label>
@@ -94,6 +96,7 @@
       $('#paper').addEventListener('change', (event) =>
         book.setOptions({ paper: event.target.value }),
       );
+      $('#crumple').addEventListener('change', (event) => book.setOptions({ crumple: event.target.checked }));
       $('#tearable').addEventListener('change', (event) => book.setOptions({ tearable: event.target.checked }));
       $('#page-edges').addEventListener('change', (event) => book.setOptions({ pageEdges: event.target.checked }));
       $('#nav-buttons').addEventListener('change', (event) => book.setOptions({ navButtons: event.target.checked }));

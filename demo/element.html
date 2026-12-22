@@ -16,6 +16,7 @@
         <nav class="tabs" aria-label="Demos">
           <a href="./index.html">Vue</a>
           <a href="./react.html">React</a>
+          <a href="./angular.html">Angular</a>
           <a href="./vanilla.html">JavaScript</a>
           <a href="./element.html" aria-current="page">Web Component</a>
         </nav>
@@ -31,6 +32,7 @@
           <label><input type="checkbox" id="single" /> Single page</label>
           <label><input type="checkbox" id="cover" /> Cover</label>
           <label><input type="checkbox" id="tearable" checked /> Tearable</label>
+          <label><input type="checkbox" id="crumple" checked /> Crumple (shake a torn page)</label>
           <label><input type="checkbox" id="rtl" /> Right to left</label>
           <label><input type="checkbox" id="hard-cover" checked /> Hard cover</label>
           <label><input type="checkbox" id="page-edges" checked /> Page edges</label>
@@ -59,6 +61,9 @@
       );
       document.querySelector('#cover').addEventListener('change', (event) =>
         event.target.checked ? element.removeAttribute('cover') : element.setAttribute('cover', 'false'),
+      );
+      document.querySelector('#crumple').addEventListener('change', (event) =>
+        event.target.checked ? element.removeAttribute('crumple') : element.setAttribute('crumple', 'false'),
       );
       document.querySelector('#tearable').addEventListener('change', (event) =>
         event.target.checked ? element.setAttribute('tearable', '') : element.removeAttribute('tearable'),

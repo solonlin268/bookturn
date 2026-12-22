@@ -22,11 +22,17 @@ v1 is still moving, so the content lives in data files and the page is built fro
 | Showcase books (magazine, catalogue…) | `src/content/showcase.ts`, and their pages in `scripts/render-assets.mjs` |
 | Playground controls | `src/content/playground.ts` |
 | Code under the playground, per framework | `src/content/snippets.ts` (check it whenever the public API changes) |
+| The guide for page-flip users | `src/content/pageFlip.ts` (check it whenever the public API changes) |
+| Header and footer, shared by every page | `src/partials/` |
 | Licence line next to the install commands | `licence` in `src/content/site.ts` |
 | Offers (free, custom work, Pro): not on the page yet | `offers` in `src/content/site.ts`; add `<!--@offers-->` to `index.html` to show them |
 
 `vite.config.ts` renders these into `index.html` at build time (`<!--@slot-->` and `{{key}}`), so
 the sections are plain HTML; `src/main.ts` only mounts the books and wires up the buttons.
+
+The pages are listed in `src/pages.ts`: the home page (`index.html`) and the guide at
+`/migrate-from-page-flip/` (`src/pages/page-flip.html`). A page added there gets every language, its
+address in the sitemap and `hreflang` links; `src/chrome.ts` runs the header's menus on all of them.
 
 ## Languages
 

@@ -1,7 +1,9 @@
 export { FlipEngine, PAGE_DRAG } from './engine';
 export type {
   Corner,
+  Crumpled,
   EngineOptions,
+  Facet,
   Layer,
   Motion,
   PointerInput,
