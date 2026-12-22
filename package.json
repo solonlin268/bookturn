@@ -1,6 +1,6 @@
 {
   "name": "bookturn",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Realistic page-turning flipbook: fold from any point, riffle through pages, zoom and fullscreen. Vanilla JS, a web component, React, Vue and Angular.",
   "keywords": [
     "flipbook",

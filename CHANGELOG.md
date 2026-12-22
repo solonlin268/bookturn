@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0
+
+### Minor Changes
+
+- 74f615e: Components for Angular.
+  
+  **New**
+  
+  - `bookturn/angular`: `<bookturn-flipbook>` and `<bookturn-thumbnails>` for Angular 21 and later, with or without zone.js. Two-way `[(page)]`, `[(zoom)]` and `[(bookmarks)]`, every option as an input, templates for pages, turn buttons, the slider and controls laid over the book, and the first spread in server-rendered HTML.
+- 74f615e: With `tearable` on, shake a torn-out page and it crumples into a ball, a little more with each stroke. Let go and it is thrown the way the hand was going. On by default for books with `tearable`; `crumple: false` turns it off.
+- 74f615e: `imageFit`: `'cover'` lets images of another shape than the page fill it, cropped. The default, `'contain'`, still shows them whole, and the margins it leaves now take the colour of the image's own edges instead of white. Thumbnails of image pages fit the same way.
+
 ## 0.2.0
 
 ### Minor Changes
