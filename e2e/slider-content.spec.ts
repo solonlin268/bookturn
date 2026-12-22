@@ -156,12 +156,17 @@ test('slider content: asked again for another spread, whatever its label says', 
 test('slider: a mouse button let go unseen ends the drag', async ({ page }) => {
   await page.goto('/vanilla.html');
   await page.evaluate(() => (window as unknown as { book: Book }).book.setOptions({ slider: true }));
+  // The mouse's pointer id differs between browsers
+  await page.locator('[data-bookturn-slider]').evaluate((el: HTMLElement) => {
+    el.addEventListener('pointerdown', (event) => (el.dataset.pointer = String(event.pointerId)));
+  });
   await hold(page, 0.5);
   await expect(page.getByTestId('spread')).toHaveText('Page 6–7 / 12');
   // As after a context menu took the pointerup: the next move says no button is down
   await page.locator('[data-bookturn-slider]').evaluate((el) => {
     const box = el.getBoundingClientRect();
-    const init = { bubbles: true, buttons: 0, clientX: box.right, clientY: box.top + 20, pointerId: 1, pointerType: 'mouse' };
+    const pointerId = Number(el.dataset.pointer);
+    const init = { bubbles: true, buttons: 0, clientX: box.right, clientY: box.top + 20, pointerId, pointerType: 'mouse' };
     el.dispatchEvent(new PointerEvent('pointermove', init));
   });
   await expect(tip(page)).toBeHidden();
