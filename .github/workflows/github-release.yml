@@ -1,0 +1,33 @@
+name: GitHub release
+
+# Approving a version on npm tells GitHub nothing, so this looks once an hour for a version that has
+# gone live and has no tag and release yet. The Release workflow does the same on a push to main.
+# GitHub turns schedules off after 60 days without activity in the repository: enable it again, or
+# run it by hand, from the Actions tab.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+# Not the Release workflow's group: a run waiting there would be dropped for this one
+concurrency: github-release
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The whole history, to find the commit of each version for its tag
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          # Nothing is installed: the script only needs Node and gh
+          package-manager-cache: false
+      - run: node scripts/github-release.mjs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

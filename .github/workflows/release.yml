@@ -3,7 +3,6 @@ name: Release
 on:
   push:
     branches: [main]
-  # Run by hand after approving a version on npm, to give it its GitHub release right away
   workflow_dispatch:
 
 concurrency: release
