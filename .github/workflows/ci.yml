@@ -47,3 +47,22 @@ jobs:
           name: playwright-${{ matrix.browser }}
           path: test-results
           retention-days: 7
+
+  # The packed package in a real Angular app: ahead-of-time build, prerendering, hydration
+  angular:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['21.0.0', '21', '22']
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - run: pnpm test:angular ${{ matrix.version }}

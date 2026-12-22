@@ -19,8 +19,8 @@ import { createThumbnails } from '../dom/thumbnails';
  * ```
  *
  * Attributes: `pages` (URLs separated by spaces or ", ", a JSON array of sources, or a page count), `page`, `mode`, `cover`
- * (`"false"` to pair 1–2), `direction` (`"rtl"` for a book that opens to the left), `hard-cover`, `page-edges`, `paper`, `aspect-ratio`,
- * `duration`, `max-zoom`, `label`, `tearable`, `nav-buttons`, `slider`, `edit-bookmarks`, `bookmarks` (a JSON array of
+ * (`"false"` to pair 1–2), `direction` (`"rtl"` for a book that opens to the left), `hard-cover`, `page-edges`, `paper`, `aspect-ratio`, `image-fit` (`"cover"`),
+ * `duration`, `max-zoom`, `label`, `tearable`, `crumple` (`"false"` so that shaking a torn page doesn't crumple it), `nav-buttons`, `slider`, `edit-bookmarks`, `bookmarks` (a JSON array of
  * `{ page, color, label }`), `sync-url` (its value names the key; empty: `page`), `autoplay`
  * (its value is the ms per spread; empty: 4000), and
  * `no-corners` / `no-swipe` / `no-wheel` / `no-keyboard` / `no-pinch` / `no-double-tap` to turn
@@ -72,6 +72,7 @@ const ATTRIBUTES = [
   'edit-bookmarks',
   'nav-buttons',
   'hard-cover',
+  'image-fit',
   'label',
   'max-zoom',
   'mode',
@@ -88,6 +89,7 @@ const ATTRIBUTES = [
   'paper-color',
   'slider',
   'sync-url',
+  'crumple',
   'tearable',
 ];
 
@@ -359,6 +361,7 @@ export function defineBookTurn(name = 'book-turn') {
       const flag = (attribute: string) => !this.hasAttribute(attribute);
       const mode = this.getAttribute('mode');
       const direction = this.getAttribute('direction');
+      const imageFit = this.getAttribute('image-fit');
       const fromAttributes: FlipbookOptions = {
         aspectRatio: numberAttribute(this, 'aspect-ratio'),
         autoplay: autoplayAttribute(this),
@@ -368,6 +371,7 @@ export function defineBookTurn(name = 'book-turn') {
         doubleTap: flag('no-double-tap'),
         duration: numberAttribute(this, 'duration'),
         editBookmarks: this.hasAttribute('edit-bookmarks') && this.getAttribute('edit-bookmarks') !== 'false',
+        imageFit: imageFit === 'contain' || imageFit === 'cover' ? imageFit : undefined,
         hardCover: this.hasAttribute('hard-cover') && this.getAttribute('hard-cover') !== 'false',
         keyboard: flag('no-keyboard'),
         label: this.getAttribute('label') ?? undefined,
@@ -385,6 +389,7 @@ export function defineBookTurn(name = 'book-turn') {
         swipe: flag('no-swipe'),
         // The value names the key; present but empty is the default key
         syncUrl: this.hasAttribute('sync-url') && this.getAttribute('sync-url') !== 'false' ? this.getAttribute('sync-url') || true : false,
+        crumple: this.getAttribute('crumple') === 'false' ? false : undefined,
         tearable: this.hasAttribute('tearable') && this.getAttribute('tearable') !== 'false',
         wheel: flag('no-wheel'),
       };

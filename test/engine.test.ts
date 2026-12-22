@@ -547,6 +547,97 @@ describe('tearing', () => {
     expect(piece.opacity).toBeGreaterThan(0.5);
   });
 
+  describe('crumpling', () => {
+    /** Tear the sheet out, then swing it from side to side: `strokes` times, `gap` ms each */
+    function shake(strokes: number, { crumple = true, gap = 100 } = {}) {
+      const context = setup(true, 12, true);
+      const { clock, engine } = context;
+      engine.configure({ crumple: crumple && 'fine' });
+      engine.jump(2);
+      const corner = engine.corners().find((item) => item.key === 'next-bottom')!;
+      engine.pressCorner(corner, { mouse: false, x: 195, y: 135 });
+      engine.moveCorner(corner, { mouse: false, x: 100, y: 140 });
+      clock.tick(500);
+      engine.moveCorner(corner, { mouse: false, x: 100, y: 260 });
+      clock.tick(1000);
+      let x = 100;
+      for (let stroke = 0; stroke < strokes; stroke++) {
+        const from = x;
+        x = stroke % 2 ? 100 : 140;
+        for (let step = 1; step <= 5; step++) {
+          engine.moveCorner(corner, { mouse: false, x: from + ((x - from) * step) / 5, y: 260 });
+          clock.tick(gap / 5);
+        }
+      }
+      return { ...context, corner, x };
+    }
+
+    it('crumples a torn-out sheet a little more with each stroke', () => {
+      const some = shake(4).engine.motion!.piece!.crumple!;
+      const more = shake(7).engine.motion!.piece!.crumple!;
+      expect(some.target).toBeGreaterThan(0);
+      expect(more.target).toBeGreaterThan(some.target);
+      const { engine } = shake(7);
+      const scene = engine.scene();
+      expect(scene.crumpled).toMatchObject({ back: 4, front: 3 });
+      expect(scene.crumpled!.facets.length).toBeGreaterThan(90);
+      expect(JSON.stringify(scene.crumpled)).not.toMatch(/NaN|Infinity|null/);
+      // Its facets stand in for the two pages, which stay in the book's layers but out of sight
+      for (const page of [3, 4]) expect(scene.layers.find((layer) => layer.number === page)?.hidden).toBe(true);
+    });
+
+    it('does not crumple from being carried about slowly, or when turned off', () => {
+      expect(shake(8, { gap: 700 }).engine.scene().crumpled).toBeNull();
+      expect(shake(8, { crumple: false }).engine.scene().crumpled).toBeNull();
+    });
+
+    it('starts from the shape the sheet was torn in, without a jump', () => {
+      const { engine } = shake(0);
+      const piece = engine.motion!.piece!;
+      const before = engine.scene().layers.find((layer) => layer.number === 4)!.transform!;
+      piece.crumple!.amount = piece.crumple!.target = 0.005;
+      const numbers = (transform: string) => transform.match(/-?[\d.]+/g)!.map(Number);
+      const [a, b, c, d] = numbers(before);
+      // The facets of the flap lie as the flap did: same scale and direction
+      const flap = engine.scene().crumpled!.facets.filter((facet) => facet.face === 'back');
+      expect(flap.length).toBeGreaterThan(0);
+      const near = flap.filter((facet) => {
+        const m = facet.matrix;
+        // The back is drawn mirrored within its facet
+        return Math.hypot(m[0]! + a!, m[1]! + b!, m[2]! - c!, m[3]! - d!) < 0.12;
+      });
+      expect(near.length / flap.length).toBeGreaterThan(0.9);
+    });
+
+    it('is thrown when let go, and the turn ends once it is gone', () => {
+      const { clock, engine, events, x } = shake(7);
+      const piece = engine.motion!.piece!;
+      engine.releaseCorner({ mouse: false, x, y: 260 });
+      const from = piece.at;
+      clock.tick(600);
+      expect(piece.crumple!.amount).toBeGreaterThan(0.95);
+      expect(Math.hypot(piece.at.x - from.x, piece.at.y - from.y)).toBeGreaterThan(10);
+      clock.tick(1500);
+      expect(engine.scene().crumpled).toBeNull();
+      expect(engine.shown).toBe(4);
+      expect(events).toEqual(['start 4', 'tear 4', 'end 4']);
+      expect(engine.torn).toMatchObject({ page: 2, side: 'left', spread: 4 });
+    });
+
+    it('drifts down as a wrinkled sheet when shaken only a little', () => {
+      const { clock, engine, x } = shake(4);
+      const crumple = engine.motion!.piece!.crumple!;
+      expect(crumple.target).toBeLessThan(0.45);
+      engine.releaseCorner({ mouse: false, x, y: 260 });
+      clock.tick(300);
+      expect(crumple.amount).toBeLessThan(0.45);
+      expect(engine.scene().crumpled).not.toBeNull();
+      clock.tick(3000);
+      expect(engine.shown).toBe(4);
+      expect(engine.scene().crumpled).toBeNull();
+    });
+  });
+
   it('does not tear from a hovering mouse', () => {
     const { engine, events } = pull(true, { press: false });
     expect(engine.motion?.piece ?? null).toBeNull();

@@ -13,6 +13,8 @@ export type Control =
       choices: [value: string, label: Text][];
       initial: string;
       libraryDefault: string;
+      /** Only for the visitor's own images: the sample's pages are HTML, so it would do nothing there */
+      ownImages?: true;
     }
   | {
       type: 'toggle';
@@ -89,6 +91,18 @@ export const controlGroups: { id: string; label: Text; controls: Control[] }[] =
         initial: 'ltr',
         libraryDefault: 'ltr',
       },
+      {
+        type: 'choice',
+        key: 'imageFit',
+        label: t('Images of another shape', '比例不同的圖片', '比例不同的图片'),
+        choices: [
+          ['contain', t('Show whole', '完整顯示', '完整显示')],
+          ['cover', t('Fill and crop', '填滿裁切', '填满裁切')],
+        ],
+        initial: 'contain',
+        libraryDefault: 'contain',
+        ownImages: true,
+      },
       { type: 'toggle', key: 'cover', label: t('Cover on its own', '封面單獨一頁', '封面单独一页'), initial: true, libraryDefault: true },
     ],
   },
@@ -109,6 +123,7 @@ export const controlGroups: { id: string; label: Text; controls: Control[] }[] =
       },
       { type: 'toggle', key: 'autoplay', label: t('Turn by itself', '自動翻頁', '自动翻页'), initial: false, libraryDefault: false },
       { type: 'toggle', key: 'tearable', label: t('Tearable', '可以撕頁', '允许撕页'), initial: false, libraryDefault: false },
+      { type: 'toggle', key: 'crumple', label: t('Shake a torn page into a ball', '撕下後可搖成紙團', '撕下后可摇成纸团'), initial: true, libraryDefault: true },
     ],
   },
   {

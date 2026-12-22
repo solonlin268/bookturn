@@ -376,7 +376,12 @@ export const Flipbook = forwardRef<FlipbookControls | null, FlipbookProps>(funct
           key: number,
           loading: props.priority ? 'eager' : 'lazy',
           src,
-          style: { ...pageStyle, objectFit: 'contain', width: 'auto' },
+          style: {
+            ...pageStyle,
+            aspectRatio: String(props.aspectRatio ?? 1 / Math.SQRT2),
+            objectFit: props.imageFit ?? 'contain',
+            width: 'auto',
+          },
         });
       }),
     );

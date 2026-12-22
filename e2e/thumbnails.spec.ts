@@ -168,7 +168,7 @@ test('thumbnails: the current spread is kept in view, unless the reader scrolls 
   expect(await inView(0)).toBe(true);
 });
 
-for (const path of ['/', '/react.html', '/vanilla.html', '/element.html']) {
+for (const path of ['/', '/react.html', '/angular.html', '/vanilla.html', '/element.html']) {
   test(`demo ${path}: turn buttons and thumbnails can be switched off and on`, async ({ page }) => {
     await page.goto(path);
     const nav = page.locator('[data-bookturn-nav]');

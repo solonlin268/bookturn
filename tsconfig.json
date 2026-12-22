@@ -12,5 +12,5 @@
     "jsx": "preserve",
     "types": ["node"]
   },
-  "include": ["src", "test", "demo", "site", "e2e", "*.ts"]
+  "include": ["src", "test", "demo", "site", "e2e", "scripts", "*.ts"]
 }

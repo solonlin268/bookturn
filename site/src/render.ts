@@ -3,13 +3,18 @@
  * the matching function's output, once per language, so the sections are static HTML (crawlable,
  * no flash on load) and main.ts only brings them to life.
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { extras, features } from './content/features';
 import { type Control, controlGroups } from './content/playground';
+import { guide, type Row } from './content/pageFlip';
 import { offers, site } from './content/site';
 import { showcase } from './content/showcase';
 import { frameworks } from './content/snippets';
 import { page } from './content/ui';
+import { highlight } from './highlight';
 import { LOCALE_INFO, LOCALES, type Locale } from './i18n';
+import { pagePath, type PageId } from './pages';
 
 export function escape(text: string) {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -85,7 +90,7 @@ function renderGroup(controls: Control[], locale: Locale) {
               `<label><input type="radio" name="${control.key}" value="${value}"${value === control.initial ? ' checked' : ''} /><span>${escape(text[locale])}</span></label>`,
           )
           .join('');
-        return `<fieldset class="control control-choice"><legend>${label}</legend><div class="segmented">${options}</div></fieldset>`;
+        return `<fieldset class="control control-choice"${control.ownImages ? ' data-own-images hidden' : ''}><legend>${label}</legend><div class="segmented">${options}</div></fieldset>`;
       }
       if (control.type === 'toggle') {
         return `<label class="control control-toggle"><span>${label}</span><input type="checkbox" role="switch" name="${control.key}"${control.initial ? ' checked' : ''} /></label>`;
@@ -161,11 +166,11 @@ function renderHeadline(locale: Locale) {
 }
 
 /** The language menu: every language by its own name, the current one marked */
-function renderLanguages(locale: Locale) {
+function renderLanguages(locale: Locale, id: PageId) {
   const links = LOCALES.map((other) => {
-    const { lang, path, name } = LOCALE_INFO[other];
+    const { lang, name } = LOCALE_INFO[other];
     const current = other === locale ? ' aria-current="true"' : '';
-    return `<li><a href="${path}" hreflang="${lang}" lang="${lang}" data-language${current}>${escape(name)}</a></li>`;
+    return `<li><a href="${pagePath(id, other)}" hreflang="${lang}" lang="${lang}" data-language${current}>${escape(name)}</a></li>`;
   }).join('');
   const name = escape(LOCALE_INFO[locale].name);
   return `<details class="language">
@@ -175,11 +180,11 @@ function renderLanguages(locale: Locale) {
 }
 
 /** <link rel="alternate"> to every language, for search engines */
-function renderAlternates() {
+function renderAlternates(id: PageId) {
   const links = LOCALES.map(
-    (locale) => `<link rel="alternate" hreflang="${LOCALE_INFO[locale].lang}" href="${site.url}${LOCALE_INFO[locale].path}" />`,
+    (locale) => `<link rel="alternate" hreflang="${LOCALE_INFO[locale].lang}" href="${site.url}${pagePath(id, locale)}" />`,
   );
-  links.push(`<link rel="alternate" hreflang="x-default" href="${site.url}/" />`);
+  links.push(`<link rel="alternate" hreflang="x-default" href="${site.url}${pagePath(id, 'en')}" />`);
   return links.join('\n    ');
 }
 
@@ -202,28 +207,90 @@ function renderOgLocales(locale: Locale) {
     .join('\n    ');
 }
 
-/** What the page is about, for search engines: an open-source library and where its code lives */
-function renderStructuredData(locale: Locale, version: string) {
-  const data = {
+/** What the page is about, for search engines: the library and where its code lives, or the guide */
+function renderStructuredData(locale: Locale, version: string, id: PageId) {
+  const shared = {
     '@context': 'https://schema.org',
-    '@type': 'SoftwareSourceCode',
-    name: site.name,
-    description: site.summary[locale],
-    url: `${site.url}${LOCALE_INFO[locale].path}`,
-    codeRepository: site.links.github,
-    programmingLanguage: 'TypeScript',
-    runtimePlatform: 'Web browser',
-    license: 'https://opensource.org/licenses/MIT',
-    version,
+    url: `${site.url}${pagePath(id, locale)}`,
     inLanguage: LOCALE_INFO[locale].lang,
     author: { '@type': 'Person', name: site.author },
   };
+  const data =
+    id === 'home'
+      ? {
+          ...shared,
+          '@type': 'SoftwareSourceCode',
+          name: site.name,
+          description: site.summary[locale],
+          codeRepository: site.links.github,
+          programmingLanguage: 'TypeScript',
+          runtimePlatform: 'Web browser',
+          license: 'https://opensource.org/licenses/MIT',
+          version,
+        }
+      : {
+          ...shared,
+          '@type': 'TechArticle',
+          headline: guide.title[locale],
+          description: guide.summary[locale],
+          about: { '@type': 'SoftwareSourceCode', name: site.name, codeRepository: site.links.github },
+        };
   // A '<' in the JSON could close the script element early
   return `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 }
 
-export function slots(locale: Locale, version: string): Record<string, string> {
+/** Guide text: `code` between backticks */
+const rich = (text: string) => escape(text).replace(/`([^`]+)`/g, '<code>$1</code>');
+
+const code = (label: string, text: string) =>
+  `<figure class="guide-code"><figcaption>${escape(label)}</figcaption><pre tabindex="0"><code>${highlight(text)}</code></pre></figure>`;
+
+function renderTable(rows: Row[], locale: Locale) {
+  const body = rows
+    .map(
+      ([before, after, note]) =>
+        `<tr><th scope="row">${rich(before)}</th><td>${rich(typeof after === 'string' ? after : after[locale])}</td><td>${note ? rich(note[locale]) : ''}</td></tr>`,
+    )
+    .join('\n');
+  return `<div class="guide-table" tabindex="0" role="region" aria-label="${escape(guide.tableLabel[locale])}"><table>
+<thead><tr><th scope="col">page-flip</th><th scope="col">bookturn</th><th scope="col">${escape(guide.notes[locale])}</th></tr></thead>
+<tbody>${body}</tbody></table></div>`;
+}
+
+/** The migration guide's sections (content/pageFlip.ts) */
+function renderGuide(locale: Locale) {
+  return guide.sections
+    .map((section) => {
+      const list = section.list
+        ? `<ul>${section.list
+            .map((item) => `<li>${item.name ? `<strong>${rich(item.name[locale])}</strong> ` : ''}${rich(item.body[locale])}</li>`)
+            .join('')}</ul>`
+        : '';
+      const samples = section.samples
+        ? `<div class="guide-samples">${section.samples.map((sample) => code(typeof sample.label === 'string' ? sample.label : sample.label[locale], sample.code)).join('')}</div>`
+        : '';
+      return `<section id="${section.id}" aria-labelledby="${section.id}-title">
+<h2 id="${section.id}-title">${rich(section.title[locale])}</h2>
+${(section.body ?? []).map((text) => `<p>${rich(text[locale])}</p>`).join('\n')}
+${list}${section.rows ? renderTable(section.rows, locale) : ''}${samples}
+${(section.after ?? []).map((text) => `<p>${rich(text[locale])}</p>`).join('\n')}
+</section>`;
+    })
+    .join('\n');
+}
+
+const renderGuideContents = (locale: Locale) =>
+  guide.sections.map((section) => `<li><a href="#${section.id}">${escape(section.title[locale].replaceAll('`', ''))}</a></li>`).join('');
+
+/** The header and footer every page shares; their {{key}}s and slots are filled with the page's */
+const partial = (name: string) => readFileSync(resolve(import.meta.dirname, 'partials', `${name}.html`), 'utf8').trim();
+
+export function slots(locale: Locale, version: string, id: PageId): Record<string, string> {
   return {
+    header: partial('header'),
+    footer: partial('footer'),
+    guide: renderGuide(locale),
+    guideContents: renderGuideContents(locale),
     features: renderFeatures(locale),
     extras: renderExtras(locale),
     controls: renderControls(locale),
@@ -234,16 +301,16 @@ export function slots(locale: Locale, version: string): Record<string, string> {
     showcaseBody: escape(showcase[0]!.body[locale]),
     offers: renderOffers(locale),
     headline: renderHeadline(locale),
-    languages: renderLanguages(locale),
-    alternates: renderAlternates(),
+    languages: renderLanguages(locale, id),
+    alternates: renderAlternates(id),
     ogLocales: renderOgLocales(locale),
-    structuredData: renderStructuredData(locale, version),
+    structuredData: renderStructuredData(locale, version, id),
     notFound: renderNotFound(),
   };
 }
 
 /** Values for {{key}} in index.html: the brand, the page's own words, and the language */
-export function values(version: string, locale: Locale): Record<string, string> {
+export function values(version: string, locale: Locale, id: PageId): Record<string, string> {
   const info = LOCALE_INFO[locale];
   return {
     ...Object.fromEntries(Object.entries(page).map(([key, text]) => [key, text[locale]])),
@@ -264,6 +331,15 @@ export function values(version: string, locale: Locale): Record<string, string> 
     locale,
     lang: info.lang,
     home: info.path,
+    path: pagePath(id, locale),
+    // Before a section's #fragment: nothing on the home page itself, its address elsewhere
+    top: id === 'home' ? '' : info.path,
+    guide: pagePath('pageFlip', locale),
+    guideTitle: guide.title[locale],
+    guideHeading: guide.heading[locale],
+    guideSummary: guide.summary[locale],
+    guideLede: guide.lede[locale],
+    guideNote: guide.note[locale],
     ogLocale: info.og,
   };
 }

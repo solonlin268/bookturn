@@ -17,6 +17,7 @@ const paper = ref<PaperName>('newspaper');
 const cover = ref(true);
 const html = ref(false);
 const tearable = ref(true);
+const crumple = ref(true);
 const rtl = ref(false);
 const hardCover = ref(true);
 const pageEdges = ref(true);
@@ -56,6 +57,7 @@ function record(text: string) {
       <nav class="tabs" aria-label="Demos">
         <a href="./index.html" aria-current="page">Vue</a>
         <a href="./react.html">React</a>
+        <a href="./angular.html">Angular</a>
         <a href="./vanilla.html">JavaScript</a>
         <a href="./element.html">Web Component</a>
       </nav>
@@ -72,6 +74,7 @@ function record(text: string) {
         :paper="paper"
         :cover="cover"
         :aspect-ratio="PAGE_RATIO"
+        :crumple="crumple"
         :tearable="tearable"
         :direction="rtl ? 'rtl' : 'ltr'"
         :hard-cover="hardCover"
@@ -147,6 +150,7 @@ function record(text: string) {
         <label><input v-model="cover" type="checkbox" name="cover" /> Cover</label>
         <label><input v-model="html" type="checkbox" name="html" /> HTML pages</label>
         <label><input v-model="tearable" type="checkbox" name="tearable" /> Tearable</label>
+        <label><input v-model="crumple" type="checkbox" name="crumple" /> Crumple (shake a torn page)</label>
         <label><input v-model="rtl" type="checkbox" name="rtl" /> Right to left</label>
         <label><input v-model="hardCover" type="checkbox" name="hard-cover" /> Hard cover</label>
         <label><input v-model="pageEdges" type="checkbox" name="page-edges" /> Page edges</label>

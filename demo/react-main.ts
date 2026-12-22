@@ -49,6 +49,7 @@ function App() {
   const [locked, setLocked] = useState(false);
   const [chinese, setChinese] = useState(false);
   const [tearable, setTearable] = useState(true);
+  const [crumple, setCrumple] = useState(true);
   const [rtl, setRtl] = useState(false);
   const [hardCover, setHardCover] = useState(true);
   const [pageEdges, setPageEdges] = useState(true);
@@ -76,6 +77,7 @@ function App() {
     { 'aria-label': 'Demos', className: 'tabs' },
     h('a', { href: './index.html' }, 'Vue'),
     h('a', { 'aria-current': 'page', href: './react.html' }, 'React'),
+    h('a', { href: './angular.html' }, 'Angular'),
     h('a', { href: './vanilla.html' }, 'JavaScript'),
     h('a', { href: './element.html' }, 'Web Component'),
   );
@@ -111,6 +113,7 @@ function App() {
     pageLabel: chinese ? (number: number) => `第 ${number} 頁` : (number: number) => `Page ${number}`,
     pages: html ? TOTAL : pages,
     paper,
+    crumple,
     tearable,
     direction: rtl ? 'rtl' : 'ltr',
     hardCover,
@@ -166,6 +169,7 @@ function App() {
         toggle('locked', 'Lock page', locked, setLocked),
         toggle('chinese', '中文 labels', chinese, setChinese),
         toggle('tearable', 'Tearable', tearable, setTearable),
+        toggle('crumple', 'Crumple (shake a torn page)', crumple, setCrumple),
         toggle('rtl', 'Right to left', rtl, setRtl),
         toggle('hard-cover', 'Hard cover', hardCover, setHardCover),
         toggle('page-edges', 'Page edges', pageEdges, setPageEdges),

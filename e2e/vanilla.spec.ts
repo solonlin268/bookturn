@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 const shot = (name: string) => `test-results/screens/${name}.png`;
 
@@ -665,4 +665,152 @@ test('bookmarks: a tab goes over with its turning sheet, and away with a torn-ou
   await page.waitForTimeout(2000);
   await expect(tab(5)).toHaveCSS('opacity', '0');
   await expect(flap(5)).toBeHidden();
+});
+
+/** Tear the sheet with pages 3 and 4 out, carry it to `middle` and shake it. The mouse stays down */
+async function shakeSheet(
+  page: Page,
+  middle: (book: { height: number; width: number; x: number; y: number }) => { x: number; y: number },
+  crumples = true,
+) {
+  const corner = (await page.locator('[data-bookturn-corner="next-bottom"]').boundingBox())!;
+  const r = (await page.locator('[data-bookturn]').first().boundingBox())!;
+  const spineX = r.x + r.width / 2;
+  const start = { x: corner.x + corner.width - 6, y: corner.y + corner.height - 6 };
+  let at = start;
+  const drag = async (to: { x: number; y: number }, steps: number) => {
+    const from = at;
+    for (let i = 1; i <= steps; i++) {
+      await page.mouse.move(from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps);
+      await page.waitForTimeout(16);
+    }
+    at = to;
+  };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await drag({ x: spineX, y: start.y }, 15);
+  await page.waitForTimeout(300);
+  await drag({ x: Math.max(r.x - 150, 2), y: Math.max(r.y - 150, 2) }, 20);
+  await page.waitForTimeout(200);
+  // Torn out and carried back over the book: still a whole sheet
+  const to = middle(r);
+  await drag(to, 14);
+  await page.waitForTimeout(400);
+  await expect(page.locator('[data-bookturn-crumple]')).toHaveCount(0);
+  for (let i = 0; i < 8; i++) await drag({ x: to.x + (i % 2 ? 0 : r.width * 0.16), y: to.y }, 5);
+  await expect(page.locator('[data-bookturn-crumple]')).toHaveCount(crumples ? 1 : 0);
+}
+
+async function openForCrumpling(page: Page, options: object = {}) {
+  await page.goto('/vanilla.html');
+  await page.evaluate((more) => {
+    const { book } = window as unknown as { book: { goTo(page: number): void; setOptions(o: object): void } };
+    book.setOptions({ duration: 0, tearable: true, ...more });
+    book.goTo(2);
+    book.setOptions({ duration: 700 });
+  }, options);
+}
+
+test('shaking a torn-out sheet crumples it into a ball, thrown when let go', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await openForCrumpling(page);
+  await shakeSheet(page, (r) => ({ x: r.x + r.width * 0.35, y: r.y + r.height * 0.45 }));
+  const ball = page.locator('[data-bookturn-crumple]');
+  // Image pages are painted on one canvas
+  await expect(ball.locator('canvas')).toHaveCount(1);
+  await expect(ball).toHaveAttribute('aria-hidden', 'true');
+
+  await page.mouse.up();
+  await expect(ball).toHaveCount(0, { timeout: 5000 });
+  await expect(page.locator('#spread')).toHaveText('Page 4–5 / 12');
+  expect(errors).toEqual([]);
+});
+
+test('crumpling a page whose image is missing does not make canvases without end', async ({ page }) => {
+  await page.addInitScript(() => {
+    const create = document.createElement.bind(document);
+    const counter = window as unknown as { canvases: number };
+    counter.canvases = 0;
+    document.createElement = ((name: string, options?: ElementCreationOptions) => {
+      if (name === 'canvas') counter.canvases++;
+      return create(name, options);
+    }) as typeof document.createElement;
+  });
+  await openForCrumpling(page, { pages: Array.from({ length: 12 }, (_, index) => `/missing-${index}.png`) });
+  await page.route('**/missing-*.png', (route) => route.abort());
+  const before = await page.evaluate(() => (window as unknown as { canvases: number }).canvases);
+  await shakeSheet(page, (r) => ({ x: r.x + r.width * 0.35, y: r.y + r.height * 0.45 }));
+  const made = (await page.evaluate(() => (window as unknown as { canvases: number }).canvases)) - before;
+  expect(made).toBeLessThanOrEqual(6);
+  await page.mouse.up();
+});
+
+test('the shadow of a crumpled sheet reaches past the edge of the book', async ({ page }) => {
+  await openForCrumpling(page);
+  await shakeSheet(page, (r) => ({ x: r.x + r.width * 0.35, y: r.y + r.height + 40 }));
+  // All of its outline lies within what is painted
+  const cut = await page.evaluate(() => {
+    const ball = document.querySelector('[data-bookturn-crumple]')!;
+    const shape = ball.previousElementSibling!.firstElementChild as HTMLElement;
+    const numbers = shape.style.clipPath.match(/-?\d+(\.\d+)?/g)!.map(Number);
+    const ys = numbers.filter((_, index) => index % 2 === 1);
+    return Math.max(...ys) - shape.offsetHeight;
+  });
+  expect(cut).toBeLessThanOrEqual(1);
+  await page.mouse.up();
+});
+
+test('crumple: false leaves a torn-out sheet as it is, however it is shaken', async ({ page }) => {
+  await openForCrumpling(page, { crumple: false });
+  await shakeSheet(page, (r) => ({ x: r.x + r.width * 0.35, y: r.y + r.height * 0.45 }), false);
+  await page.mouse.up();
+  await expect(page.locator('#spread')).toHaveText('Page 4–5 / 12');
+});
+
+test('<book-turn>: crumples unless crumple="false"', async ({ page }) => {
+  for (const off of [false, true]) {
+    await page.goto('/element.html');
+    await page.evaluate((set) => {
+      const element = document.querySelector('book-turn')!;
+      element.setAttribute('page', '2');
+      if (set) element.setAttribute('crumple', 'false');
+    }, off);
+    await page.waitForTimeout(1500);
+    await shakeSheet(page, (r) => ({ x: r.x + r.width * 0.35, y: r.y + r.height * 0.45 }), !off);
+    await page.mouse.up();
+  }
+});
+
+test('crumpling a page with a large canvas on it copies its pixels about once, not once a facet', async ({ page }) => {
+  await openForCrumpling(page);
+  await page.evaluate(() => {
+    const { book } = window as unknown as { book: { setOptions(o: object): void } };
+    book.setOptions({
+      renderPage: (element: HTMLElement) => {
+        const canvas = Object.assign(document.createElement('canvas'), { height: 1600, width: 1131 });
+        canvas.style.cssText = 'display: block; width: 100%; height: 100%';
+        const context = canvas.getContext('2d')!;
+        context.fillStyle = 'rgb(200, 30, 30)';
+        context.fillRect(0, 0, 1131, 1600);
+        element.append(canvas);
+      },
+    });
+  });
+  await page.waitForTimeout(300);
+  await shakeSheet(page, (r) => ({ x: r.x + r.width * 0.35, y: r.y + r.height * 0.45 }));
+  const { pixels, red } = await page.evaluate(() => {
+    const canvases = [...document.querySelectorAll<HTMLCanvasElement>('[data-bookturn-crumple] canvas')];
+    return {
+      pixels: canvases.reduce((sum, { height, width }) => sum + height * width, 0) / (1131 * 1600),
+      red: canvases.filter((canvas) => {
+        const middle = canvas.getContext('2d')!.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data;
+        return middle[0] === 200 && middle[3] === 255;
+      }).length,
+    };
+  });
+  // Both sides of the sheet, their facets overlapping a little
+  expect(pixels).toBeLessThan(6);
+  expect(red).toBeGreaterThan(20);
+  await page.mouse.up();
 });

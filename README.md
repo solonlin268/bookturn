@@ -7,7 +7,7 @@
 
 <p align="center">
   Put catalogues, magazines and picture books on the web as books readers can really turn:<br>
-  pages that bend, flick by and even tear. For plain JavaScript, React and Vue.
+  pages that bend, flick by and even tear. For plain JavaScript, React, Vue and Angular.
 </p>
 
 <p align="center">
@@ -106,8 +106,8 @@ Eric Prouzet and Arlind Photography.</sub>
 
 <table>
   <tr>
-    <td width="33%" valign="top"><b>Just the DOM</b><br>No canvas, no WebGL: <code>clip-path</code> and 2D transforms. Pages are images or your own HTML, sharp at any zoom.</td>
-    <td width="33%" valign="top"><b>Any framework</b><br>One engine, thin wrappers for React and Vue, and a custom element for everything else.</td>
+    <td width="33%" valign="top"><b>Just the DOM</b><br>Pages are images or your own HTML, turned with <code>clip-path</code> and 2D transforms, no WebGL: sharp at any zoom.</td>
+    <td width="33%" valign="top"><b>Any framework</b><br>One engine, thin wrappers for React, Vue and Angular, and a custom element for everything else.</td>
     <td width="33%" valign="top"><b>Accessible</b><br>Keyboard turning, page numbers read out to screen readers, reduced motion respected.</td>
   </tr>
   <tr>
@@ -133,15 +133,18 @@ createFlipbook(document.querySelector('#book'), {
 });
 ```
 
-Give `#book` a size (say `height: 600px`); the book fills it. Using React, Vue or plain HTML? See [React](#react), [Vue](#vue) and [Web component](#web-component).
+Give `#book` a size (say `height: 600px`); the book fills it. Using React, Vue, Angular or plain HTML? See [React](#react), [Vue](#vue), [Angular](#angular) and [Web component](#web-component).
 The main options can be tried, with the code to copy, in the
 [playground](https://bookturn.pages.dev/#playground).
+
+Using page-flip (StPageFlip) or react-pageflip today? See
+[Moving from page-flip](https://bookturn.pages.dev/migrate-from-page-flip/).
 
 ## Documentation
 
 [Browsers](#browsers) ·
 [Install](#install) · [Entry points](#entry-points) · [Plain JavaScript](#plain-javascript) ·
-[Web component](#web-component) · [React](#react) · [Vue](#vue) ·
+[Web component](#web-component) · [React](#react) · [Vue](#vue) · [Angular](#angular) ·
 [Turning and zooming](#turning-and-zooming) · [Thumbnails](#thumbnails) ·
 [Turn buttons](#turn-buttons) · [Page slider](#page-slider) · [Page edges](#page-edges) · [Bookmarks](#bookmarks) ·
 [URL and autoplay](#url-and-autoplay) · [Hard covers](#hard-covers) ·
@@ -164,7 +167,8 @@ npm install bookturn
 
 ## Entry points
 
-One package with a separate import path for each use. Your bundler only includes what you import. React and Vue are optional peer dependencies.
+One package with a separate import path for each use. Your bundler only includes what you import. React, Vue and Angular are optional peer dependencies. `bookturn/angular` needs Angular 21 or later; the
+other entry points install and work beside any version.
 
 | Import | For |
 |---|---|
@@ -172,6 +176,7 @@ One package with a separate import path for each use. Your bundler only includes
 | `bookturn/element` | Plain HTML: the `<book-turn>` custom element |
 | `bookturn/react` | React 18+ component, controlled or uncontrolled (SSR-friendly) |
 | `bookturn/vue` | Vue 3 component with `v-model` and slots (SSR-friendly) |
+| `bookturn/angular` | Angular 21+ component with two-way binding and templates (SSR-friendly) |
 | `bookturn` | The framework-free engine underneath, for writing your own renderer |
 
 ## Plain JavaScript
@@ -213,7 +218,7 @@ changed, and reads what it needs from the book. It returns a function that stops
 </script>
 ```
 
-Attributes: `pages` (URLs separated by spaces, optionally with commas as in `a.jpg, b.jpg` — like `srcset`, a comma alone does not separate, so URLs that contain commas stay intact; or a JSON array; or a page count), `page`, `mode`, `cover="false"`, `paper`, `paper-color`, `aspect-ratio` (e.g. `3/4`), `duration`, `max-zoom`, `label`, `tearable`, `direction="rtl"`, `hard-cover`, `page-edges`, `nav-buttons` (children with `slot="prev"` / `slot="next"` become their icons; see [Turn buttons](#turn-buttons)), `slider` (a child with `slot="slider-thumb"` becomes its thumb; see [Page slider](#page-slider)), `edit-bookmarks`, `bookmarks` (a JSON array, e.g. `bookmarks='[{"page": 6, "label": "Letters"}]'`), `sync-url` (its value names the key, e.g. `sync-url="issue"`; empty: `page`), `autoplay` (its value is the ms per spread; empty: 4000), and `no-corners`, `no-swipe`, `no-wheel`, `no-keyboard`, `no-pinch`, `no-double-tap`. Set any other option through the `options` property, once `defineBookTurn()` has run.
+Attributes: `pages` (URLs separated by spaces, optionally with commas as in `a.jpg, b.jpg` — like `srcset`, a comma alone does not separate, so URLs that contain commas stay intact; or a JSON array; or a page count), `page`, `mode`, `cover="false"`, `paper`, `paper-color`, `aspect-ratio` (e.g. `3/4`), `image-fit="cover"`, `duration`, `max-zoom`, `label`, `tearable`, `crumple="false"`, `direction="rtl"`, `hard-cover`, `page-edges`, `nav-buttons` (children with `slot="prev"` / `slot="next"` become their icons; see [Turn buttons](#turn-buttons)), `slider` (a child with `slot="slider-thumb"` becomes its thumb; see [Page slider](#page-slider)), `edit-bookmarks`, `bookmarks` (a JSON array, e.g. `bookmarks='[{"page": 6, "label": "Letters"}]'`), `sync-url` (its value names the key, e.g. `sync-url="issue"`; empty: `page`), `autoplay` (its value is the ms per spread; empty: 4000), and `no-corners`, `no-swipe`, `no-wheel`, `no-keyboard`, `no-pinch`, `no-double-tap`. Set any other option through the `options` property, once `defineBookTurn()` has run.
 Events: `pagechange`, `spreadchange`, `flipstart`, `flipend`, `tear`, `zoomchange`, `fullscreenchange`, `bookmarkschange`, `playingchange`, `bookchange` (the value is in `event.detail`). The element has the same methods as `createFlipbook`, and `book`: the underlying Flipbook while connected (`bookchange` tells when it is made or destroyed).
 
 ## React
@@ -290,20 +295,22 @@ The other slots: the default one for controls laid over the book, `#prev` / `#ne
 | `navButtons` | `false` | Buttons each side of the book to turn back and on. See [Turn buttons](#turn-buttons) |
 | `navLabels` | — | Their accessible names, `{ prev, next }`. Default `'Previous page'`, `'Next page'` |
 | `bookmarkLabels` | — | Names of the bookmark controls, from the page's label: `{ add, rename }`, e.g. ``{ add: (page) => `Bookmark ${page}` }``. Default `'Add a bookmark: Page 3'`, `'Name the bookmark: Page 3'` |
-| `navIcons` | — | Vanilla: what they show instead of the chevrons, `{ prev?, next? }`, each a Node or an HTML string. In Vue the `#prev` / `#next` slots, in React `ReactNode`s. See [Turn buttons](#turn-buttons) |
+| `navIcons` | — | Vanilla: what they show instead of the chevrons, `{ prev?, next? }`, each a Node or an HTML string. In Vue the `#prev` / `#next` slots, in React `ReactNode`s, in Angular [templates](#angular). See [Turn buttons](#turn-buttons) |
 | `slider` | `false` | A slider under the book: shows how far in the reader is and goes anywhere. See [Page slider](#page-slider) |
 | `sliderLabel` | `'Page'` | Its accessible name |
-| `sliderThumb` | — | Vanilla: what its thumb shows instead of the dot, a Node or an HTML string. In Vue the `#slider-thumb` slot, in React a `ReactNode`, in `<book-turn>` a child with `slot="slider-thumb"`. See [Page slider](#page-slider) |
-| `sliderTip` | — | `(spread, total) => Node \| string \| null`: what shows beside the thumb while it is dragged; `null` for the text of `spreadLabel`. In Vue the `#slider-tip` slot, in React it returns a `ReactNode` |
+| `sliderThumb` | — | Vanilla: what its thumb shows instead of the dot, a Node or an HTML string. In Vue the `#slider-thumb` slot, in React a `ReactNode`, in Angular a [template](#angular), in `<book-turn>` a child with `slot="slider-thumb"`. See [Page slider](#page-slider) |
+| `sliderTip` | — | `(spread, total) => Node \| string \| null`: what shows beside the thumb while it is dragged; `null` for the text of `spreadLabel`. In Vue the `#slider-tip` slot, in Angular a [template](#angular), in React it returns a `ReactNode` |
 | `pageEdges` | `false` | Page edges beside the book, thick as the pages on each side. See [Page edges](#page-edges) |
 | `hardCover` | `false` | The first and last pages are boards: they turn rigid, in 3D. See [Hard covers](#hard-covers) |
 | `direction` | `'ltr'` | `'rtl'`: the book opens to the left. See [Right-to-left books](#right-to-left-books) |
 | `paper` | `'newspaper'` | How the paper moves and looks: `'newspaper'` (thin, slow, ink shows through), `'book'` (uncoated, the middle), `'magazine'` (coated, quicker, glossy fold), `'cardstock'` (stiff, snaps over, hard to tear), `'bible'` (onionskin: see-through, drifts, tears easily), or `{ base?, ...overrides }` (see `Paper`) |
 | `paperColor` | read from the pages | The colour of the paper itself, for the page edges, what a torn-out page leaves behind and its torn rim. By default it is read from the margins of image pages (same origin, a data URL or CORS) or the background of custom pages, leaving out the covers |
-| `aspectRatio` | `1 / √2` | Page width / height |
+| `aspectRatio` | `1 / √2` | Page width / height; every page is the same size |
+| `imageFit` | `'contain'` | How an image of another shape fits the page: `'contain'` shows all of it, `'cover'` fills the page and crops the rest. The margins `'contain'` leaves take the colour of the image's own edges (white if it can't be read: another origin without CORS) |
 | `duration` | `700` | Turn duration in ms; `0` disables animation |
 | `corners` / `swipe` / `wheel` / `keyboard` / `pinch` / `doubleTap` | `true` | Turn individual interactions off. See [Turning and zooming](#turning-and-zooming) |
 | `tearable` | `false` | Tear pages out: see [Tearing pages out](#tearing-pages-out) |
+| `crumple` | `true` | With `tearable`: shake a torn-out page and it crumples into a ball; `false` turns that off. See [Crumpling](#crumpling) |
 | `v-model:bookmarks` | — | Tabs marking pages: `{ page, color?, label? }`. See [Bookmarks](#bookmarks) |
 | `editBookmarks` | `false` | The reader adds and takes off tabs in the book |
 | `syncUrl` | `false` | Keep the page in the URL fragment (`#page=12`); a string names the key. See [URL and autoplay](#url-and-autoplay) |
@@ -317,6 +324,57 @@ The other slots: the default one for controls laid over the book, `#prev` / `#ne
 
 `v-model:page`, `v-model:zoom`, `v-model:bookmarks`. Events: `flipStart`, `flipEnd`, `tear`, `spreadChange`, `fullscreenChange`, `playingChange`.
 Exposed methods, also passed as default-slot props: `goTo`, `next`, `prev`, `zoomIn`, `zoomOut`, `zoomTo`, `resetZoom`, `toggleFullscreen`, `exitFullscreen`, `toggleBookmark`, `play`, `pause`, plus `spread`, `canPrev`, `canNext`, `isDouble`, `isFullscreen`, `playing`. The template ref also has `book`, the underlying Flipbook (null until mounted), which `<FlipbookThumbnails>` takes.
+
+## Angular
+
+```ts
+import { Component, signal } from '@angular/core';
+import { Flipbook, FlipbookControlsTemplate } from 'bookturn/angular';
+
+@Component({
+  selector: 'app-reader',
+  imports: [Flipbook, FlipbookControlsTemplate],
+  template: `
+    <!-- The book fills its parent: give the parent a size -->
+    <div style="height: 600px">
+      <bookturn-flipbook [pages]="pages" [(page)]="page" paper="magazine">
+        <ng-template bookturnControls let-book>
+          <button style="pointer-events: auto" [disabled]="!book.canPrev" (click)="book.prev()">‹</button>
+          <button style="pointer-events: auto" [disabled]="!book.canNext" (click)="book.next()">›</button>
+        </ng-template>
+      </bookturn-flipbook>
+    </div>
+  `,
+})
+export class Reader {
+  readonly page = signal(1);
+  readonly pages = ['/p1.jpg', '/p2.jpg', { src: '/p3.jpg', srcLarge: '/p3@2x.jpg', alt: 'Contents' }];
+}
+```
+
+For Angular 21 and later, with or without zone.js. Standalone components: import what a template uses,
+or all of it with `FLIPBOOK_IMPORTS`.
+
+HTML pages: pass the page count and draw each page in a `bookturnPage` template.
+
+```html
+<bookturn-flipbook [pages]="12">
+  <ng-template bookturnPage let-page let-zoomed="zoomed"><my-page [number]="page" /></ng-template>
+</bookturn-flipbook>
+```
+
+| Template | Class to import | Draws |
+|---|---|---|
+| `bookturnPage` | `FlipbookPageTemplate` | A page: `let-page`, `let-zoomed="zoomed"` |
+| `bookturnControls` | `FlipbookControlsTemplate` | Controls laid over the book: `let-book` has its state and actions. Other content of the element is laid over it too |
+| `bookturnPrev` / `bookturnNext` | `FlipbookPrevTemplate` / `FlipbookNextTemplate` | The [turn buttons](#turn-buttons)’ content: `let-disabled="disabled"` |
+| `bookturnSliderThumb` | `FlipbookSliderThumbTemplate` | The [slider](#page-slider)’s thumb |
+| `bookturnSliderTip` | `FlipbookSliderTipTemplate` | What shows beside the thumb: `let-spread`, `let-total="total"`, `let-label="label"` |
+
+- `[(page)]`, `[(zoom)]` and `[(bookmarks)]` are two-way. A `page` or `zoom` out of range comes back clamped. With a one-way `[page]` the reader still turns the pages: to keep a book where it is, turn it back with `goTo`.
+- The other [options](#props) are inputs; on/off ones work as bare attributes (`navButtons`, `[wheel]="false"`). Outputs: `flipStart`, `flipEnd`, `tear`, `spreadChange`, `stateChange`, `fullscreenChange`, `playingChange`.
+- Through a template reference (`#book`) or `viewChild(Flipbook)`: the same methods as `createFlipbook`, `state()`, and `book()`, the underlying Flipbook (null until rendered in a browser).
+- The first spread is in the server’s HTML, and hydration keeps it until the book takes over.
 
 ## Turning and zooming
 
@@ -369,7 +427,7 @@ const book = useRef<FlipbookControls>(null);
 
 `<book-turn-thumbnails>` is registered by `defineBookTurn()`; `orientation`, `size` and `label` are
 attributes, `renderThumbnail` goes through its `options` property. Vue and React take the options
-as props. The Vue and React `book` can also be a Flipbook from `createFlipbook`.
+as props, Angular (`<bookturn-thumbnails [book]="book">`) as inputs. Their `book` can also be a Flipbook from `createFlipbook`.
 
 | Option | Default | |
 |---|---|---|
@@ -460,14 +518,14 @@ createFlipbook(el, {
   `navButtons` goes off, or on `destroy()`. Leave an entry out for the chevron.
 - The content sits in a `[data-bookturn-nav-icon]` element that is hidden from screen readers: the
   buttons keep their names from `navLabels`.
-- In Vue and React the content is rendered into the buttons (Teleport, portals), so it shares your
+- In Vue, React and Angular the content is rendered into the buttons (Teleport, portals, templates), so it shares your
   app's state and context. The Vue slots get `{ disabled }`.
 - `<book-turn>` children with `slot="prev"` / `slot="next"` (added any time) are moved into the
   buttons, back into the element when it is disconnected or `nav-buttons` is removed, and never
   shown in the element itself.
 
 For buttons of your own, skip `navButtons` and call `prev()` / `next()`, reading `canPrev` /
-`canNext` from the state (in Vue and React, the default slot or children get both).
+`canNext` from the state (in Vue, React and Angular, the default slot, children or `bookturnControls` template get both).
 
 ## Page slider
 
@@ -630,7 +688,7 @@ starts over), `state.playing` says whether it is on and `onPlayingChange` report
   tab, the slider, `goTo` / `next` / `prev`. It never turns while a sheet is held or moving, or
   while the book is zoomed in.
 - Only a new `autoplay` value starts or stops it: passing the same value again (as frameworks do on
-  every render) leaves autoplay stopped by the reader stopped. In Vue and React, bind it to state
+  every render) leaves autoplay stopped by the reader stopped. In Vue, React and Angular, bind it to state
   and set that state from `playingChange` / `onPlayingChange`, as the demos do.
 - With `syncUrl`, autoplay's turns update the URL in place rather than adding a history entry each.
 - Turns follow the usual animation rules: with `prefers-reduced-motion`, pages change without the
@@ -701,6 +759,18 @@ open as it falls.
   it starts) and `tearReach` (how much further it takes to tear right through), both as a fraction
   of page width. Bible paper tears at a touch, cardstock takes a real pull.
 
+### Crumpling
+
+Readers can crumple a page they have torn out (`crumple: false` turns this off). Still holding it, they shake it back
+and forth: it wrinkles, and each stroke presses it further together until it is a ball. Let go and it
+is thrown the way the hand was going, bounces and rolls off. A page that wasn't shaken drifts down as
+usual, and one only wrinkled a little does too.
+
+- It is part of the same tear: no event of its own, `onFlipEnd` comes once the ball is gone, and the
+  page is back when the book turns again.
+- Every facet of the ball is a copy of its part of the page (HTML pages: a snapshot, like the one on
+  the [back of a sheet](#html-pages-and-the-back-of-a-sheet), cut into fewer facets).
+
 ## HTML pages and the back of a sheet
 
 On thin paper the ink of a page shows faintly through the back of a turning sheet. Image pages draw their own image there; HTML pages get a copy of the page taken when the sheet lifts, mirrored and faint. The copy can't be used: it is `inert`, hidden from assistive technology, and has no `id`, `name`, `for` or `form`, so it is never clicked, read twice or submitted. Your page is not rendered a second time, so components don't mount twice.
@@ -731,10 +801,11 @@ The cover goes in the browser's **top layer** (the same mechanism as `<dialog>`)
 
 ```sh
 pnpm install
-pnpm dev        # demos at http://localhost:5173 (index, vanilla.html, element.html, react.html, large.html)
+pnpm dev        # demos at http://localhost:5173 (index, vanilla.html, element.html, react.html, angular.html, large.html)
 pnpm test       # unit tests (core)
 pnpm test:e2e   # Playwright against the demo
 pnpm build
+pnpm test:angular 22   # the built package in a real Angular 22 app
 ```
 
 A pull request that changes what users get carries a changeset: run `pnpm changeset`, pick patch,

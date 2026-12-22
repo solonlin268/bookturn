@@ -1,3 +1,4 @@
+import type { Crumple } from './crumple';
 import type { Affine, Point, Size } from './geometry';
 
 import { clamp } from './geometry';
@@ -20,6 +21,8 @@ export interface Piece {
   at: Point;
   /** Centre of mass of the sheet as it was when it tore */
   centroid: Point;
+  /** Being crumpled, or not yet: see crumple.ts. Null when it can't be */
+  crumple: Crumple | null;
   /** 0 while held, rising to 1 as it falls away from the book: it shrinks and its shadow spreads */
   depth: number;
   /** How folded it is: 1 as it tore, springing partly open once let go */
@@ -164,6 +167,7 @@ export function createPiece(grip: Point, centroid: Point, progress: number): Pie
     anchor: { ...grip },
     at: { ...grip },
     centroid,
+    crumple: null,
     depth: 0,
     fold: 1,
     foldVelocity: 0,

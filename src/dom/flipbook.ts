@@ -8,6 +8,8 @@ import { createFullscreen } from '../core/fullscreen';
 import { clamp, clipPolygon } from '../core/geometry';
 import { createLayout } from '../core/layout';
 import { resolvePaper } from '../core/paper';
+import { createCrumpleView } from './crumple';
+import { type ImageFit, marginBackground, marginsOf } from './imageFit';
 import { readHashPage, writeHashPage } from './hash';
 import { activeIn, addStyle } from './style';
 import { backgroundColour, css, marginColour, median } from './paperColor';
@@ -43,6 +45,11 @@ export interface FlipbookOptions {
   /** Page width / height; every page is the same. Default 1/√2 (A-series paper) */
   aspectRatio?: number;
   /**
+   * How an image of another shape than the page fits it: 'contain' shows all of it, in margins the
+   * colour of its own edges; 'cover' fills the page and crops what doesn't fit. Default 'contain'
+   */
+  imageFit?: ImageFit;
+  /**
    * Turn the pages by themselves, one spread every so many ms (true: 4000), stopping at the last.
    * Pointing at the book or focusing it holds the next turn back; turning it yourself stops it
    * (see `play` / `pause`, `state.playing`). Default false
@@ -69,6 +76,12 @@ export interface FlipbookOptions {
    * mirrored, never the pages themselves. Default 'ltr'
    */
   direction?: 'ltr' | 'rtl';
+  /**
+   * Only with `tearable`: shake a torn-out sheet and it crumples into a ball, a little more with each
+   * stroke, and is thrown the way the hand was going when let go. Not shaken, it drifts down as
+   * before. Default true
+   */
+  crumple?: boolean;
   /** Double-click (double-tap on touch) toggles 1× / 2×. Default true */
   doubleTap?: boolean;
   /** Turn duration in ms; 0 disables animation. Default 700 */
@@ -239,12 +252,14 @@ type Defaulted =
   | 'aspectRatio'
   | 'corners'
   | 'cover'
+  | 'crumple'
   | 'direction'
   | 'doubleTap'
   | 'duration'
   | 'editBookmarks'
   | 'fullscreenZIndex'
   | 'hardCover'
+  | 'imageFit'
   | 'keyboard'
   | 'label'
   | 'maxZoom'
@@ -310,8 +325,10 @@ const DEFAULTS: { [K in Defaulted]-?: NonNullable<FlipbookOptions[K]> } = {
   aspectRatio: 1 / Math.SQRT2,
   corners: true,
   cover: true,
+  crumple: true,
   direction: 'ltr',
   hardCover: false,
+  imageFit: 'contain',
   doubleTap: true,
   duration: 700,
   editBookmarks: false,
@@ -458,7 +475,7 @@ const chevron = (path: string) =>
   `stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
 
 
-const FILL: Style = { display: 'block', height: '100%', objectFit: 'contain', width: '100%' };
+const FILL: Style = { display: 'block', height: '100%', width: '100%' };
 const OVERLAY: Style = { inset: '0', pointerEvents: 'none', position: 'absolute' };
 
 /**
@@ -474,6 +491,9 @@ export function samePages(a: FlipbookOptions['pages'] | undefined, b: FlipbookOp
       : `${source.src}\u0000${source.srcLarge ?? ''}\u0000${source.alt ?? ''}\u0000${source.thumb ?? ''}`;
   return a.every((source, index) => key(source) === key(b[index]!));
 }
+
+/** Part of a page, in px from its top left */
+type Box = { height: number; width: number; x: number; y: number };
 
 /** Elements that would load, play or run again if a copy of them went into the document */
 const LIVE = 'iframe, frame, video, audio, object, embed, portal';
@@ -496,6 +516,68 @@ function placeholderFor(element: Element) {
 }
 
 /**
+ * Stand-in for a canvas in a copy that shows only `part` of the page: a box of the same size, with
+ * the canvas's pixels in that part alone. A crumpled sheet is dozens of such copies, and a whole
+ * canvas in each (a page of a PDF, say) would take hundreds of megabytes.
+ */
+function canvasPart(source: HTMLElement, canvas: HTMLCanvasElement, part: Box) {
+  const box = placeholderFor(canvas);
+  const [width, height] = [canvas.offsetWidth, canvas.offsetHeight];
+  const computed = getComputedStyle(canvas);
+  // Rules that name `canvas` don't reach the stand-in. Its size is that of the layout: the sheet is
+  // turned and moved as it is torn, so what it measures on the screen says nothing
+  setStyle(box, {
+    bottom: computed.bottom,
+    boxSizing: 'border-box',
+    height: `${height}px`,
+    left: computed.left,
+    margin: computed.margin,
+    opacity: computed.opacity,
+    position: computed.position === 'static' ? 'relative' : computed.position,
+    right: computed.right,
+    top: computed.top,
+    transform: computed.transform,
+    transformOrigin: computed.transformOrigin,
+    width: `${width}px`,
+  });
+  if (!width || !height || !canvas.width || !canvas.height) return box;
+  // Where it lies on the page. Turned or scaled by CSS, that can't be told: all of it then, coarsely
+  let [x, y] = [0, 0];
+  let plain = true;
+  let at: Element | null = canvas;
+  while (at instanceof HTMLElement && at !== source) {
+    x += at.offsetLeft;
+    y += at.offsetTop;
+    plain &&= getComputedStyle(at).transform === 'none';
+    at = at.offsetParent;
+  }
+  plain &&= at === source;
+  const left = plain ? Math.max(0, part.x - x) : 0;
+  const top = plain ? Math.max(0, part.y - y) : 0;
+  const right = plain ? Math.min(width, part.x + part.width - x) : width;
+  const bottom = plain ? Math.min(height, part.y + part.height - y) : height;
+  if (right <= left || bottom <= top) return box;
+  const [kx, ky] = [canvas.width / width, canvas.height / height];
+  // No more pixels than the screen shows
+  const most = plain ? Math.min(window.devicePixelRatio || 1, 2) : 0.5;
+  const piece = document.createElement('canvas');
+  piece.width = Math.ceil((right - left) * Math.min(kx, most));
+  piece.height = Math.ceil((bottom - top) * Math.min(ky, most));
+  setStyle(piece, {
+    height: `${bottom - top}px`,
+    left: `${left}px`,
+    position: 'absolute',
+    top: `${top}px`,
+    width: `${right - left}px`,
+  });
+  piece
+    .getContext('2d')
+    ?.drawImage(canvas, left * kx, top * ky, (right - left) * kx, (bottom - top) * ky, 0, 0, piece.width, piece.height);
+  box.append(piece);
+  return box;
+}
+
+/**
  * A copy of a custom page's content for the back of a sheet, mirrored. What `cloneNode` leaves
  * behind is carried over by hand: typed form values and canvas pixels.
  *
@@ -503,8 +585,10 @@ function placeholderFor(element: Element) {
  * (requests, scripts, autoplay sound), and a copied custom element would be upgraded and run its
  * `connectedCallback`. Those come out as empty boxes of the same size; a custom element keeps its
  * light-DOM children inside a plain box. (Copied scripts are never run by the browser.)
+ *
+ * @param part the only part of the page the copy will show (px from its top left)
  */
-function snapshotPage(source: HTMLElement) {
+function snapshotPage(source: HTMLElement, part?: Box) {
   const copy = source.cloneNode(true) as HTMLElement;
   const fields = 'input, select, textarea';
   const from = source.querySelectorAll<HTMLInputElement>(fields);
@@ -518,6 +602,8 @@ function snapshotPage(source: HTMLElement) {
   });
   const canvases = source.querySelectorAll('canvas');
   copy.querySelectorAll('canvas').forEach((canvas, index) => {
+    // Only part of it is wanted: see below
+    if (part) return;
     try {
       canvas.getContext('2d')?.drawImage(canvases[index]!, 0, 0);
     } catch {
@@ -530,6 +616,8 @@ function snapshotPage(source: HTMLElement) {
     if (!original) return;
     if (element.matches(LIVE)) {
       element.replaceWith(placeholderFor(original));
+    } else if (part && original instanceof HTMLCanvasElement) {
+      element.replaceWith(canvasPart(source, original, part));
     } else if (element.localName.includes('-')) {
       const box = placeholderFor(original);
       box.style.removeProperty('width');
@@ -734,6 +822,8 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
     // the height does not make a portrait one landscape
     return mode === 'auto' ? !view.width || view.width >= view.height + sliderRoom() : mode === 'double';
   };
+  /** Every facet of a crumpled sheet is a copy of the page: fewer of them for custom pages */
+  const crumpleDetail = () => get('crumple') && (options.renderPage ? 'coarse' : 'fine');
   const animated = () => canClip && get('duration') > 0 && !reducedMotion;
   let layout: Layout = createLayout({ cover: get('cover'), double: isDouble(), total: total() });
 
@@ -775,6 +865,7 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
     },
     hard: hardPages(),
     paper,
+    crumple: crumpleDetail(),
     tearable: get('tearable'),
   });
 
@@ -914,6 +1005,23 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
   const shades: ShadeView[] = [];
   /** Crack and torn-edge patches (see Mark) */
   const marks: HTMLElement[] = [];
+  const crumpleView = createCrumpleView(
+    sheet,
+    (number, part) => {
+      const box = layers.get(`page-${number}`)?.box;
+      if (box) {
+        const copy = snapshotPage(box, part);
+        copy.style.transform = '';
+        return copy;
+      }
+      const src = sourceOf(number)?.src;
+      return src ? image(src, '') : null;
+    },
+    (number) => !!layers.get(`page-${number}`)?.box,
+    () => rtl(),
+    () => paper.backColor,
+    () => get('imageFit'),
+  );
   const corners = new Map<string, { corner: Corner; el: HTMLElement }>();
   let queued = false;
 
@@ -962,7 +1070,11 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
         }
         view.face.append(img);
         view.base = img;
-        img.addEventListener('load', () => swatch(number, () => marginColour(img)), { once: true });
+        img.addEventListener('load', () => {
+          swatch(number, () => marginColour(img));
+          // Its margins, if it has any, can be coloured now
+          scheduleRender();
+        });
       }
     }
     setStyle(view.edge, { boxShadow: 'inset 0 0 0 1px rgba(0, 0, 0, 0.06)' });
@@ -1018,6 +1130,11 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
     if (view.base && layer.number !== null) {
       const alt = sourceOf(layer.number)?.alt ?? '';
       if (view.base.alt !== alt) view.base.alt = alt;
+      const fit = get('imageFit');
+      setStyle(view.base, {
+        backgroundImage: fit === 'contain' ? marginBackground(marginsOf(view.base, size.width / size.height)) : '',
+        objectFit: fit,
+      });
     }
 
     const zoomed = zoom > 1;
@@ -1030,12 +1147,13 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
         view,
         'large',
         zoomed && !layer.hidden && !view.box ? sourceOf(layer.number)?.large : null,
-        { ...FILL, inset: '0', position: 'absolute' },
+        { ...FILL, inset: '0', objectFit: get('imageFit'), position: 'absolute' },
       );
       // The back of a turning sheet: the other side's ink shows faintly through
       toggleImage(view, 'ghost', view.box ? null : ghost, {
         ...FILL,
         inset: '0',
+        objectFit: get('imageFit'),
         mixBlendMode: 'multiply',
         opacity: paper.showThrough * (layer.ghostShare ?? 1),
         position: 'absolute',
@@ -1046,6 +1164,7 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
       toggleImage(view, 'ghost', ghost, {
         ...FILL,
         inset: '0',
+        objectFit: get('imageFit'),
         opacity: paper.ghost * (layer.ghostShare ?? 1),
         position: 'absolute',
         transform: 'scaleX(-1)',
@@ -2371,6 +2490,7 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
       marks.push(el);
     }
     marks.forEach((el, index) => updateMark(el, scene.marks[index]));
+    crumpleView.update(scene.crumpled, size);
 
     // Corner hot zones: lift on hover, drag, tap to turn
     const list = get('corners') && !zoomed && animated() ? engine.corners() : [];
@@ -2395,6 +2515,7 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
 
   /** Drop every page element so the next render recreates them (pages or renderPage changed) */
   function resetLayers() {
+    crumpleView.remove();
     for (const view of layers.values()) removeLayerView(view);
     layers.clear();
   }
@@ -2962,6 +3083,7 @@ export function createFlipbook(container: HTMLElement, initial: FlipbookOptions)
         if (JSON.stringify(next) !== JSON.stringify(before)) repaper();
       }
       if ('duration' in changes) engine.configure({ animated: animated(), duration: get('duration') });
+      if ('crumple' in changes || 'renderPage' in changes) engine.configure({ crumple: crumpleDetail() });
       if ('tearable' in changes) engine.configure({ tearable: get('tearable') });
       // Wrappers pass every option on every update: only an actual change counts
       const hardKey = `${get('hardCover')}:${total()}`;

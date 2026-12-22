@@ -3,6 +3,7 @@ import type { Flipbook, PageSource } from './flipbook';
 
 import { createLayout } from '../core/layout';
 import { samePages, tabColor } from './flipbook';
+import { marginBackground, marginsOf } from './imageFit';
 import { activeIn, addStyle } from './style';
 
 export interface ThumbnailsOptions {
@@ -160,6 +161,12 @@ export function createThumbnails(container: HTMLElement, book: Flipbook, initial
       img.decoding = 'async';
       img.draggable = false;
       img.src = content;
+      // A page's own image fits its thumbnail as it does the page. (One from renderThumbnail fills it)
+      const { aspectRatio, imageFit } = book.options;
+      if (!options.renderThumbnail && imageFit === 'contain') {
+        img.style.objectFit = imageFit;
+        img.addEventListener('load', () => (img.style.backgroundImage = marginBackground(marginsOf(img, aspectRatio))));
+      }
       box.append(img);
     } else if (content) {
       box.append(content);
@@ -226,7 +233,7 @@ export function createThumbnails(container: HTMLElement, book: Flipbook, initial
     if (destroyed) return;
     const { state } = book;
     const settings = book.options;
-    const key = [state.total, state.isDouble, settings.cover, settings.aspectRatio, size()].join(':');
+    const key = [state.total, state.isDouble, settings.cover, settings.aspectRatio, settings.imageFit, size()].join(':');
     const render = options.renderThumbnail;
     const rebuild = !built || built.key !== key || built.render !== render || !samePages(built.pages, settings.pages);
     if (rebuild) {
