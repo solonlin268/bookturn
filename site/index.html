@@ -134,9 +134,14 @@
                 </label>
                 <button type="button" class="chip chip-dark" data-sample hidden>{{backToSample}}</button>
                 <span class="source-status" aria-live="polite">{{dropHint}}</span>
+                <span class="stage-tools">
+                  <button type="button" class="chip chip-dark" data-zoom>{{zoom}}</button>
+                  <button type="button" class="chip chip-dark" data-fullscreen>{{fullscreen}}</button>
+                </span>
               </div>
             </div>
             <form class="playground-controls" aria-label="{{options}}">
+              <div class="control-tabs" role="tablist" aria-label="{{options}}"><!--@controlTabs--></div>
               <!--@controls-->
             </form>
             <div class="playground-code" id="get-started">

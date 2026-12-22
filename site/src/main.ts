@@ -50,7 +50,7 @@ function autoplay(element: HTMLElement, book: Flipbook, play: (book: Flipbook) =
   let timer: ReturnType<typeof setInterval> | undefined;
   element.addEventListener('pointerenter', () => (hovering = true));
   element.addEventListener('pointerleave', () => (hovering = false));
-  for (const type of ['pointerdown', 'keydown', 'wheel'] as const) {
+  for (const type of ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const) {
     element.addEventListener(type, () => (lastUse = Date.now()), { passive: true });
   }
   const tick = () => {

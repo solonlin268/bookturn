@@ -32,7 +32,7 @@ export const page = {
     '多数书稿本来就是扫描件或导出的页面图。把图片放进来就是一本书；放大时会自动换上更清晰的版本。',
   ),
   showcaseTabs: t('Kind of book', '書的類型', '书的类型'),
-  zoomHint: t('Double-click a page to zoom', '在頁面上點兩下就能放大', '双击页面即可放大'),
+  zoomHint: t('Double-click or double-tap a page to zoom', '在頁面上點兩下就能放大', '双击页面即可放大'),
   playgroundTitle: t('Set it up, copy the code', '調好選項，複製程式碼', '调好选项，复制代码'),
   playgroundLede: t(
     'Every change updates the book, and the code below for your framework.',
@@ -46,6 +46,8 @@ export const page = {
     '也可以直接拖到書上。檔案不會上傳',
     '也可以直接拖到书上。文件不会上传',
   ),
+  zoom: t('Zoom in', '放大', '放大'),
+  fullscreen: t('Fullscreen', '全螢幕', '全屏'),
   options: t('Options', '選項', '选项'),
   framework: t('Framework', '框架', '框架'),
   footer: t('Footer', '頁尾', '页脚'),
@@ -96,6 +98,11 @@ export const runtime = {
     '原生 JavaScript、Web Component、React、Vue 都能用。',
   ),
   heroTab: t('Here', '這頁', '这页'),
+  /** The buttons under the playground's book, by what a press does next */
+  zoomIn: t('Zoom in', '放大', '放大'),
+  zoomOut: t('Actual size', '回到原尺寸', '回到原尺寸'),
+  enterFullscreen: t('Fullscreen', '全螢幕', '全屏'),
+  exitFullscreen: t('Exit fullscreen', '離開全螢幕', '退出全屏'),
   /** The playground's thumbnail strip, for screen readers */
   thumbnails: t('Pages', '頁面縮圖', '页面缩略图'),
   /** The playground's sample book */
@@ -114,6 +121,7 @@ export const bookWords = {
     spreadLabel: ([start, end]: [number, number], total: number) =>
       start === end ? `Page ${start} of ${total}` : `Pages ${start}–${end} of ${total}`,
     navLabels: { prev: 'Previous page', next: 'Next page' },
+    sliderLabel: 'Page',
     bookmarkLabels: { add: (page: string) => `Add a bookmark: ${page}`, rename: (page: string) => `Name the bookmark: ${page}` },
   },
   'zh-hant': {
@@ -122,6 +130,7 @@ export const bookWords = {
     spreadLabel: ([start, end]: [number, number], total: number) =>
       start === end ? `第 ${start} 頁，共 ${total} 頁` : `第 ${start}–${end} 頁，共 ${total} 頁`,
     navLabels: { prev: '上一頁', next: '下一頁' },
+    sliderLabel: '頁面',
     bookmarkLabels: { add: (page: string) => `在${page}貼上索引貼`, rename: (page: string) => `替${page}的索引貼取名` },
   },
   'zh-hans': {
@@ -130,6 +139,7 @@ export const bookWords = {
     spreadLabel: ([start, end]: [number, number], total: number) =>
       start === end ? `第 ${start} 页，共 ${total} 页` : `第 ${start}–${end} 页，共 ${total} 页`,
     navLabels: { prev: '上一页', next: '下一页' },
+    sliderLabel: '页面',
     bookmarkLabels: { add: (page: string) => `在${page}贴上索引贴`, rename: (page: string) => `给${page}的索引贴命名` },
   },
 };
