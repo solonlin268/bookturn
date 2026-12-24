@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+### Patch Changes
+
+- c23825e: The website has moved to https://bookturn.loons-studio.com; the package's homepage and README links point there
+
 ## 0.3.0
 
 ### Minor Changes
