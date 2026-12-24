@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="https://bookturn.pages.dev"><b>Website &amp; live demos</b></a> ·
+  <a href="https://bookturn.loons-studio.com"><b>Website &amp; live demos</b></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="#documentation">Documentation</a>
 </p>
@@ -135,10 +135,10 @@ createFlipbook(document.querySelector('#book'), {
 
 Give `#book` a size (say `height: 600px`); the book fills it. Using React, Vue, Angular or plain HTML? See [React](#react), [Vue](#vue), [Angular](#angular) and [Web component](#web-component).
 The main options can be tried, with the code to copy, in the
-[playground](https://bookturn.pages.dev/#playground).
+[playground](https://bookturn.loons-studio.com/#playground).
 
 Using page-flip (StPageFlip) or react-pageflip today? See
-[Moving from page-flip](https://bookturn.pages.dev/migrate-from-page-flip/).
+[Moving from page-flip](https://bookturn.loons-studio.com/migrate-from-page-flip/).
 
 ## Documentation
 

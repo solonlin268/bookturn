@@ -28,7 +28,7 @@ export const site = {
     'MIT 授權 · 個人、商業專案都能免費使用',
     'MIT 协议 · 个人和商业项目均可免费使用',
   ),
-  url: 'https://bookturn.pages.dev',
+  url: 'https://bookturn.loons-studio.com',
   author: 'Solon',
   links: {
     github: 'https://github.com/solonlin268/bookturn',
