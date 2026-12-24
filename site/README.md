@@ -1,6 +1,6 @@
 # bookturn site
 
-The brand page at https://bookturn.pages.dev. It uses the library straight from `../src`, so it
+The brand page at https://bookturn.loons-studio.com. It uses the library straight from `../src`, so it
 always shows the code in this repo. (`demo/` is a different thing: the development bench that the
 e2e tests run against.)
 
